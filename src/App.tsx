@@ -50,11 +50,11 @@ import {
   THEME_KEY,
   WORKER_FILTER_KEY,
   YEAR_KEY,
-  getAttDays,
-  getAttText,
   lsGet,
   lsSet,
   safeGetStoredData,
+  sanitizeFirestoreDate,
+  sanitizeFirestoreId,
 } from './utils/ledgerHelpers';
 import { getXdsLogoDataUrl } from './utils/xdsLogo';
 import { LockScreen } from './components/LockScreen';
@@ -139,6 +139,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [needsEmailVerify, setNeedsEmailVerify] = useState(false);
   const unsubEntriesRef = useRef<Unsubscribe | null>(null);
+  const userProfileReadyUidRef = useRef<string | null>(null);
 
   const d = LangData[lang];
 
@@ -146,6 +147,21 @@ export default function App() {
     setToastMsg(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 4500);
+  }, []);
+
+  const showToastRef = useRef(showToast);
+  const fbErrPrefixRef = useRef(d.fbErrPrefix);
+  useEffect(() => {
+    showToastRef.current = showToast;
+  }, [showToast]);
+  useEffect(() => {
+    fbErrPrefixRef.current = d.fbErrPrefix;
+  }, [d.fbErrPrefix]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -198,12 +214,14 @@ export default function App() {
         }
 
         if (!user) {
+          userProfileReadyUidRef.current = null;
           setCurrentUser(null);
           setNeedsEmailVerify(false);
           return;
         }
 
         if (!user.emailVerified) {
+          userProfileReadyUidRef.current = null;
           setCurrentUser(user);
           setNeedsEmailVerify(true);
           return;
@@ -225,7 +243,7 @@ export default function App() {
           if (!snap.exists()) {
             await setDoc(userRef, {
               uid,
-              email: user.email || '',
+              email: (user.email || '').slice(0, 200),
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
@@ -249,6 +267,7 @@ export default function App() {
               setCatIdx(idx);
             }
           }
+          userProfileReadyUidRef.current = uid;
 
           if (lastUid && lastUid !== uid) {
             lsSet(DATA_KEY, '[]');
@@ -257,22 +276,22 @@ export default function App() {
             for (let i = 0; i < localRows.length; i += 400) {
               const chunkRows = localRows.slice(i, i + 400);
               const batch = writeBatch(db);
-              chunkRows.forEach((r) => {
-                const safeId = String(r.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+              chunkRows.forEach((r, idx) => {
+                const safeId = sanitizeFirestoreId(r.id, `loc_${Date.now()}_${i + idx}`);
                 const entryRef = doc(db, 'users', uid, 'entries', safeId);
                 batch.set(entryRef, {
                   id: safeId,
                   ownerId: uid,
-                  date: r.date,
-                  workerName: (r.workerName || lsGet(SAVED_NAME_KEY) || '').slice(0, 100),
-                  site: (r.site || '-').slice(0, 120),
-                  name: (r.name || '-').slice(0, 60),
-                  att: Number(r.att) || 0,
+                  date: sanitizeFirestoreDate(r.date),
+                  workerName: String(r.workerName || lsGet(SAVED_NAME_KEY) || '').trim().slice(0, 100),
+                  site: (String(r.site || '').trim() || '-').slice(0, 120),
+                  name: (String(r.name || '').trim() || '-').slice(0, 60),
+                  att: Math.min(10, Math.max(0, Number(r.att) || 0)),
                   attIdx: Math.min(5, Math.max(0, Math.round(Number(r.attIdx) || 0))),
                   rate: Math.max(0, Math.min(1000000, Number(r.rate) || 0)),
-                  bhada: Number(r.bhada ?? r.petrol) || 0,
-                  earn: Number(r.earn) || 0,
-                  paid: Number(r.paid) || 0,
+                  bhada: Math.min(1000000, Math.max(0, Number(r.bhada ?? r.petrol) || 0)),
+                  earn: Math.min(10000000, Math.max(0, Number(r.earn) || 0)),
+                  paid: Math.min(10000000, Math.max(0, Number(r.paid) || 0)),
                   createdAt: serverTimestamp(),
                   updatedAt: serverTimestamp(),
                 });
@@ -282,7 +301,8 @@ export default function App() {
           }
           lsSet(LAST_UID_KEY, uid);
         } catch (err) {
-          handleFirestoreError(err, auth, OperationType.WRITE, userDocPath);
+          const info = handleFirestoreError(err, auth, OperationType.WRITE, userDocPath);
+          showToastRef.current(`${fbErrPrefixRef.current}${info.error}`);
         }
 
         const entriesPath = `users/${uid}/entries`;
@@ -301,7 +321,8 @@ export default function App() {
             setEntries(cloudRows);
           },
           (error) => {
-            handleFirestoreError(error, auth, OperationType.LIST, entriesPath);
+            const info = handleFirestoreError(error, auth, OperationType.LIST, entriesPath);
+            showToastRef.current(`${fbErrPrefixRef.current}${info.error}`);
           }
         );
       });
@@ -441,6 +462,25 @@ export default function App() {
 
   const isCloudSynced = Boolean(fbDb && currentUser && currentUser.emailVerified);
 
+  const ensureUserProfileDoc = useCallback(
+    async (db: Firestore, user: User) => {
+      const uid = user.uid;
+      if (userProfileReadyUidRef.current === uid) return;
+      const userRef = doc(db, 'users', uid);
+      const snap = await getDoc(userRef);
+      if (!snap.exists()) {
+        await setDoc(userRef, {
+          uid,
+          email: (user.email || '').slice(0, 200),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      userProfileReadyUidRef.current = uid;
+    },
+    []
+  );
+
   const handleSaveProfileCloud = useCallback(
     async (name?: string, site?: string, rate?: number, nextCatIdx?: number) => {
       if (!fbDb || !currentUser || !currentUser.emailVerified) return;
@@ -456,71 +496,81 @@ export default function App() {
       if (rate && rate > 0) payload.rate = Math.min(1000000, rate);
 
       try {
+        await ensureUserProfileDoc(fbDb, currentUser);
         await setDoc(doc(fbDb, 'users', uid), payload, { merge: true });
       } catch (err) {
-        handleFirestoreError(err, fbAuth, OperationType.UPDATE, userPath);
+        const info = handleFirestoreError(err, fbAuth, OperationType.UPDATE, userPath);
+        showToast(`${d.fbErrPrefix}${info.error}`);
       }
     },
-    [fbDb, fbAuth, currentUser, catIdx]
+    [fbDb, fbAuth, currentUser, catIdx, d.fbErrPrefix, ensureUserProfileDoc, showToast]
   );
 
   const handleSaveEntry = async (entryObj: AttendanceEntry) => {
-    const nextList = [...entries, entryObj];
+    const safeId = sanitizeFirestoreId(entryObj.id, `${Date.now()}_e`);
+    const safeDate = sanitizeFirestoreDate(entryObj.date);
+    const normalized: AttendanceEntry = { ...entryObj, id: safeId, date: safeDate };
+    const nextList = [...entries, normalized];
     setEntries(nextList);
     lsSet(DATA_KEY, JSON.stringify(nextList));
 
     if (fbDb && currentUser && currentUser.emailVerified) {
       const uid = currentUser.uid;
-      const safeId = String(entryObj.id).replace(/[^a-zA-Z0-9_-]/g, '_');
       const entryPath = `users/${uid}/entries/${safeId}`;
       try {
+        await ensureUserProfileDoc(fbDb, currentUser);
         await setDoc(doc(fbDb, 'users', uid, 'entries', safeId), {
           id: safeId,
           ownerId: uid,
-          date: entryObj.date,
-          workerName: (entryObj.workerName || '').slice(0, 100),
-          site: (entryObj.site || '-').slice(0, 120),
-          name: (entryObj.name || '-').slice(0, 60),
-          att: Number(entryObj.att) || 0,
-          attIdx: Math.min(5, Math.max(0, Math.round(Number(entryObj.attIdx) || 0))),
-          rate: Math.max(0, Math.min(1000000, Number(entryObj.rate) || 0)),
-          bhada: Number(entryObj.bhada) || 0,
-          earn: Number(entryObj.earn) || 0,
-          paid: Number(entryObj.paid) || 0,
+          date: safeDate,
+          workerName: String(normalized.workerName || '').trim().slice(0, 100),
+          site: (String(normalized.site || '').trim() || '-').slice(0, 120),
+          name: (String(normalized.name || '').trim() || '-').slice(0, 60),
+          att: Math.min(10, Math.max(0, Number(normalized.att) || 0)),
+          attIdx: Math.min(5, Math.max(0, Math.round(Number(normalized.attIdx) || 0))),
+          rate: Math.max(0, Math.min(1000000, Number(normalized.rate) || 0)),
+          bhada: Math.min(1000000, Math.max(0, Number(normalized.bhada) || 0)),
+          earn: Math.min(10000000, Math.max(0, Number(normalized.earn) || 0)),
+          paid: Math.min(10000000, Math.max(0, Number(normalized.paid) || 0)),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
       } catch (err) {
-        handleFirestoreError(err, fbAuth, OperationType.CREATE, entryPath);
+        const info = handleFirestoreError(err, fbAuth, OperationType.CREATE, entryPath);
+        showToast(`${d.fbErrPrefix}${info.error}`);
       }
     }
   };
 
   const handleUpdateEntry = async (entryObj: AttendanceEntry) => {
-    const nextList = entries.map((r) => (String(r.id) === String(entryObj.id) ? entryObj : r));
+    const safeId = sanitizeFirestoreId(entryObj.id, `${Date.now()}_u`);
+    const safeDate = sanitizeFirestoreDate(entryObj.date);
+    const normalized: AttendanceEntry = { ...entryObj, id: safeId, date: safeDate };
+    const nextList = entries.map((r) => (String(r.id) === String(entryObj.id) ? normalized : r));
     setEntries(nextList);
     lsSet(DATA_KEY, JSON.stringify(nextList));
 
     if (fbDb && currentUser && currentUser.emailVerified) {
       const uid = currentUser.uid;
-      const safeId = String(entryObj.id).replace(/[^a-zA-Z0-9_-]/g, '_');
       const entryPath = `users/${uid}/entries/${safeId}`;
       try {
+        await ensureUserProfileDoc(fbDb, currentUser);
         await updateDoc(doc(fbDb, 'users', uid, 'entries', safeId), {
-          date: entryObj.date,
-          workerName: (entryObj.workerName || '').slice(0, 100),
-          site: (entryObj.site || '-').slice(0, 120),
-          name: (entryObj.name || '-').slice(0, 60),
-          att: Number(entryObj.att) || 0,
-          attIdx: Math.min(5, Math.max(0, Math.round(Number(entryObj.attIdx) || 0))),
-          rate: Math.max(0, Math.min(1000000, Number(entryObj.rate) || 0)),
-          bhada: Number(entryObj.bhada) || 0,
-          earn: Number(entryObj.earn) || 0,
-          paid: Number(entryObj.paid) || 0,
+          date: safeDate,
+          workerName: String(normalized.workerName || '').trim().slice(0, 100),
+          site: (String(normalized.site || '').trim() || '-').slice(0, 120),
+          name: (String(normalized.name || '').trim() || '-').slice(0, 60),
+          att: Math.min(10, Math.max(0, Number(normalized.att) || 0)),
+          attIdx: Math.min(5, Math.max(0, Math.round(Number(normalized.attIdx) || 0))),
+          rate: Math.max(0, Math.min(1000000, Number(normalized.rate) || 0)),
+          bhada: Math.min(1000000, Math.max(0, Number(normalized.bhada) || 0)),
+          earn: Math.min(10000000, Math.max(0, Number(normalized.earn) || 0)),
+          paid: Math.min(10000000, Math.max(0, Number(normalized.paid) || 0)),
           updatedAt: serverTimestamp(),
         });
       } catch (err) {
-        handleFirestoreError(err, fbAuth, OperationType.UPDATE, entryPath);
+        const info = handleFirestoreError(err, fbAuth, OperationType.UPDATE, entryPath);
+        showToast(`${d.fbErrPrefix}${info.error}`);
       }
     }
   };
@@ -530,16 +580,21 @@ export default function App() {
       .filter((x) => x && typeof x === 'object' && x.date)
       .map((x, idx) => ({
         ...x,
-        id: x.id !== undefined && x.id !== null && String(x.id) !== '' ? String(x.id) : `${Date.now()}_imp_${idx}`,
-        workerName: x.workerName ? String(x.workerName) : parsed.name ? String(parsed.name) : undefined,
-        site: String(x.site || '-'),
-        name: String(x.name || '-'),
-        att: Number(x.att) || 0,
+        id: sanitizeFirestoreId(x.id, `${Date.now()}_imp_${idx}`),
+        date: sanitizeFirestoreDate(String(x.date)),
+        workerName: x.workerName
+          ? String(x.workerName).trim().slice(0, 100)
+          : parsed.name
+            ? String(parsed.name).trim().slice(0, 100)
+            : undefined,
+        site: (String(x.site || '').trim() || '-').slice(0, 120),
+        name: (String(x.name || '').trim() || '-').slice(0, 60),
+        att: Math.min(10, Math.max(0, Number(x.att) || 0)),
         attIdx: Math.min(5, Math.max(0, Math.round(Number(x.attIdx ?? 0)))),
-        rate: typeof x.rate === 'number' ? x.rate : undefined,
-        bhada: Number(x.bhada ?? x.petrol) || 0,
-        earn: Number(x.earn) || 0,
-        paid: Number(x.paid) || 0,
+        rate: typeof x.rate === 'number' ? Math.max(0, Math.min(1000000, x.rate)) : undefined,
+        bhada: Math.min(1000000, Math.max(0, Number(x.bhada ?? x.petrol) || 0)),
+        earn: Math.min(10000000, Math.max(0, Number(x.earn) || 0)),
+        paid: Math.min(10000000, Math.max(0, Number(x.paid) || 0)),
       }));
 
     const existingIds = new Set(entries.map((x) => String(x.id)));
@@ -570,18 +625,19 @@ export default function App() {
       const uid = currentUser.uid;
       const path = `users/${uid}/entries`;
       try {
+        await ensureUserProfileDoc(fbDb, currentUser);
         for (let i = 0; i < newItems.length; i += 400) {
           const chunk = newItems.slice(i, i + 400);
           const batch = writeBatch(fbDb);
-          chunk.forEach((item) => {
-            const safeId = String(item.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+          chunk.forEach((item, cIdx) => {
+            const safeId = sanitizeFirestoreId(item.id, `${Date.now()}_imp_${i + cIdx}`);
             batch.set(doc(fbDb, 'users', uid, 'entries', safeId), {
               id: safeId,
               ownerId: uid,
               date: item.date,
               workerName: (item.workerName || '').slice(0, 100),
-              site: item.site.slice(0, 120),
-              name: item.name.slice(0, 60),
+              site: item.site,
+              name: item.name,
               att: item.att,
               attIdx: item.attIdx ?? 0,
               rate: Math.max(0, Math.min(1000000, Number(item.rate) || 0)),
@@ -601,7 +657,8 @@ export default function App() {
           parsed.catIdx !== undefined ? Number(parsed.catIdx) : catIdx
         );
       } catch (err) {
-        handleFirestoreError(err, fbAuth, OperationType.WRITE, path);
+        const info = handleFirestoreError(err, fbAuth, OperationType.WRITE, path);
+        showToast(`${d.fbErrPrefix}${info.error}`);
       }
     }
 
@@ -618,12 +675,13 @@ export default function App() {
 
       if (fbDb && currentUser && currentUser.emailVerified) {
         const uid = currentUser.uid;
-        const safeId = delId.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const safeId = sanitizeFirestoreId(delId, delId);
         const path = `users/${uid}/entries/${safeId}`;
         try {
           await deleteDoc(doc(fbDb, 'users', uid, 'entries', safeId));
         } catch (err) {
-          handleFirestoreError(err, fbAuth, OperationType.DELETE, path);
+          const info = handleFirestoreError(err, fbAuth, OperationType.DELETE, path);
+          showToast(`${d.fbErrPrefix}${info.error}`);
         }
       }
       showToast(d.deleted);
@@ -632,6 +690,8 @@ export default function App() {
       setAboutOpen(false);
       setCopyFallbackTsv(null);
       setFbCfgOpen(false);
+      userProfileReadyUidRef.current = null;
+      setNeedsEmailVerify(false);
       if (unsubEntriesRef.current) {
         unsubEntriesRef.current();
         unsubEntriesRef.current = null;
@@ -663,10 +723,6 @@ export default function App() {
     const moName = monthFilter === 'all' ? '' : d.months[Number(monthFilter) - 1] || '';
     return monthFilter === 'all' ? yrTxt : `${moName} ${yrTxt}`;
   }, [yearFilter, monthFilter, d]);
-
-  // Keep unused helper imports clean for TypeScript
-  void getAttDays;
-  void getAttText;
 
   return (
     <>
@@ -754,7 +810,7 @@ export default function App() {
         {toastMsg && (
           <div
             role="status"
-            className="fixed left-1/2 bottom-16 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-bold shadow-2xl border max-w-[90%] text-center"
+            className="fixed left-1/2 bottom-16 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-2xl border-[1.5px] w-max max-w-[92vw] sm:max-w-md text-center leading-snug"
             style={{ borderColor: 'var(--a)' }}
           >
             {toastMsg}

@@ -106,7 +106,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
   if (showPassSetup) {
     return (
       <div
-        className="min-h-screen flex items-center justify-center p-4"
+        className="h-dvh overflow-y-auto flex items-center justify-center p-4"
         style={{ background: 'linear-gradient(155deg, var(--p), #0f172a)' }}
       >
         <div
@@ -257,6 +257,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
 
             <input
               type="email"
+              autoComplete="email"
               value={fbEmail}
               onChange={(e) => setFbEmail(e.target.value)}
               placeholder={d.fbEmailPh}
@@ -265,6 +266,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
             />
             <input
               type="password"
+              autoComplete="current-password"
               value={fbPass}
               onChange={(e) => setFbPass(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleCloudAction(() => onEmailLogin(fbEmail, fbPass))}
@@ -359,6 +361,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
             <p className="text-xs font-bold pt-1">{d.lockLbl}</p>
             <input
               type="password"
+              autoComplete="off"
               value={offlineKey}
               onChange={(e) => setOfflineKey(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleVerifyOffline()}

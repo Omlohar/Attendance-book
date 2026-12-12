@@ -147,6 +147,45 @@ export function getMaxDaysInMonth(year: number, month: number): number {
   return new Date(year || 2026, month || 1, 0).getDate();
 }
 
+export function sanitizeFirestoreId(rawId: unknown, fallback: string): string {
+  const cleaned = String(rawId ?? '')
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 128);
+  return cleaned || fallback;
+}
+
+export function sanitizeFirestoreDate(raw?: string): string {
+  const str = String(raw || '').trim();
+  let y = 0;
+  let m = 0;
+  let d = 0;
+
+  const ymd = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  const dmy = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (ymd) {
+    y = Number(ymd[1]);
+    m = Number(ymd[2]);
+    d = Number(ymd[3]);
+  } else if (dmy) {
+    d = Number(dmy[1]);
+    m = Number(dmy[2]);
+    y = Number(dmy[3]);
+  } else {
+    return clampDateRange(todayStr());
+  }
+
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
+    return clampDateRange(todayStr());
+  }
+  const safeY = Math.min(2039, Math.max(2020, Math.round(y)));
+  const safeM = Math.min(12, Math.max(1, Math.round(m)));
+  const maxD = getMaxDaysInMonth(safeY, safeM);
+  const safeD = Math.min(maxD, Math.max(1, Math.round(d)));
+
+  return `${safeY}-${String(safeM).padStart(2, '0')}-${String(safeD).padStart(2, '0')}`;
+}
+
 export function getAttDays(r: AttendanceEntry): number {
   if (typeof r.att === 'number' && !Number.isNaN(r.att)) return r.att;
   const txt = String(r.name || '');

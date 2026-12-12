@@ -38,6 +38,7 @@ import {
   lsSet,
   nextDayStr,
   openExternalSafely,
+  sanitizeFirestoreDate,
   todayStr,
 } from '../utils/ledgerHelpers';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -130,6 +131,14 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
     document.addEventListener('click', closeMenu);
     return () => document.removeEventListener('click', closeMenu);
   }, []);
+
+  useEffect(() => {
+    if (editingEntry && !entries.some((r) => String(r.id) === String(editingEntry.id))) {
+      setEditingEntry(null);
+      setExtraAmt('');
+      setPaidAmt('');
+    }
+  }, [entries, editingEntry]);
 
   const maxDays = getMaxDaysInMonth(Number(edY), Number(edM));
   const clampedDay = String(Math.min(Number(edD) || 1, maxDays)).padStart(2, '0');
@@ -402,7 +411,14 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
         const parsed = JSON.parse(String(e.target?.result || '')) as BackupPayload;
         if (!parsed || !Array.isArray(parsed.data)) throw new Error('Invalid');
         const totalAfter = await onImportEntries(parsed);
-        if (totalAfter > 0 && filteredRows.length === 0) {
+        const importedMatchesFilter = parsed.data.some((x) => {
+          if (!x || typeof x !== 'object' || !x.date) return false;
+          const dt = sanitizeFirestoreDate(String(x.date));
+          const mYr = yearFilter === 'all' || dt.startsWith(`${yearFilter}-`);
+          const mMo = monthFilter === 'all' || dt.slice(5, 7) === monthFilter;
+          return mYr && mMo;
+        });
+        if (totalAfter > 0 && !importedMatchesFilter && filteredRows.length === 0) {
           setYearFilter('all');
           setMonthFilter('all');
           lsSet(YEAR_KEY, 'all');
@@ -524,14 +540,14 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
       {/* Top Summary Strip: Filter Bar + 5 Colored KPI Containers */}
       <div className="shrink-0 px-2 sm:px-3 pt-1.5 space-y-1.5">
         <div
-          className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border-[1.5px]"
+          className="flex items-center justify-between gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg border-[1.5px]"
           style={{ backgroundColor: 'var(--d)', borderColor: 'var(--bd)' }}
         >
-          <div className="flex items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap">
+          <div className="flex items-center gap-1 text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap shrink-0">
             <Calendar className="w-3.5 h-3.5 shrink-0" />
             <span>{d.yearLbl}</span>
           </div>
-          <div className="flex items-center gap-1 min-w-0">
+          <div className="flex items-center gap-1 min-w-0 flex-1 justify-end">
             <select
               value={workerFilter}
               onChange={(e) => {
@@ -549,7 +565,7 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
                 }
               }}
               aria-label="Filter Worker"
-              className="h-7 px-1 rounded-md border-[1.5px] text-[11px] font-bold cursor-pointer max-w-[90px] sm:max-w-[130px] truncate"
+              className="h-7 px-1 rounded-md border-[1.5px] text-[10.5px] sm:text-[11px] font-bold cursor-pointer min-w-0 max-w-[82px] sm:max-w-[130px] truncate"
               style={{ backgroundColor: 'var(--in)', color: 'var(--t)', borderColor: 'var(--bd)' }}
             >
               <option value="all">{d.allWorkers}</option>
@@ -566,7 +582,7 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
                 lsSet(MONTH_KEY, e.target.value);
               }}
               aria-label="Filter Month"
-              className="h-7 px-1 rounded-md border-[1.5px] text-[11px] font-bold cursor-pointer"
+              className="h-7 px-1 rounded-md border-[1.5px] text-[10.5px] sm:text-[11px] font-bold cursor-pointer min-w-0 max-w-[92px] sm:max-w-none truncate"
               style={{ backgroundColor: 'var(--in)', color: 'var(--t)', borderColor: 'var(--bd)' }}
             >
               <option value="all">{d.allMonths}</option>
@@ -586,7 +602,7 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
                 lsSet(YEAR_KEY, e.target.value);
               }}
               aria-label="Filter Year"
-              className="h-7 px-1 rounded-md border-[1.5px] text-[11px] font-bold cursor-pointer tabular-nums"
+              className="h-7 px-1 rounded-md border-[1.5px] text-[10.5px] sm:text-[11px] font-bold cursor-pointer tabular-nums shrink-0"
               style={{ backgroundColor: 'var(--in)', color: 'var(--t)', borderColor: 'var(--bd)' }}
             >
               {YEARS.map((y) => (
@@ -856,7 +872,7 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
 
           {/* Ledger Table (only this container scrolls internally when rows exceed space) */}
           <div
-            className="flex-1 min-h-0 overflow-y-auto rounded-lg border-[1.5px]"
+            className="flex-1 min-h-[110px] overflow-auto rounded-lg border-[1.5px]"
             style={{ backgroundColor: 'var(--in)', borderColor: 'var(--bd)' }}
           >
             <table className="w-full border-collapse text-[10.5px] sm:text-xs">
