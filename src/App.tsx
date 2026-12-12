@@ -145,7 +145,7 @@ export default function App() {
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 2600);
+    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 4500);
   }, []);
 
   useEffect(() => {
@@ -343,6 +343,18 @@ export default function App() {
     showToast(d.fbCfgCleared);
   };
 
+  const formatAuthError = (err: unknown): string => {
+    const code = (err as { code?: string })?.code || '';
+    if (code === 'auth/operation-not-allowed') return d.fbEmailAuthDisabled;
+    if (code === 'auth/unauthorized-domain') {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      return d.fbUnauthorizedDomain.replace('{host}', host || 'this domain');
+    }
+    if (code === 'auth/popup-blocked') return d.fbPopupBlocked;
+    const msg = err instanceof Error ? err.message : d.loginErr;
+    return d.fbErrPrefix + msg;
+  };
+
   const handleGoogleLogin = async () => {
     if (!fbAuth) {
       showToast(d.fbNeedConfig);
@@ -352,16 +364,8 @@ export default function App() {
       const provider = new GoogleAuthProvider();
       await signInWithPopup(fbAuth, provider);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : d.loginErr;
-      showToast(d.fbErrPrefix + msg);
+      showToast(formatAuthError(err));
     }
-  };
-
-  const formatAuthError = (err: unknown): string => {
-    const code = (err as { code?: string })?.code || '';
-    if (code === 'auth/operation-not-allowed') return d.fbEmailAuthDisabled;
-    const msg = err instanceof Error ? err.message : d.loginErr;
-    return d.fbErrPrefix + msg;
   };
 
   const handleEmailLogin = async (email: string, pass: string) => {

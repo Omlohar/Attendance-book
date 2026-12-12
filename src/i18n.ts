@@ -44,6 +44,8 @@ export interface LangDict {
   fbResendVerify: string;
   fbVerifySent: string;
   fbEmailAuthDisabled: string;
+  fbUnauthorizedDomain: string;
+  fbPopupBlocked: string;
   fbErrPrefix: string;
   lockLbl: string;
   login: string;
@@ -147,6 +149,8 @@ export const LangData: Record<LangCode, LangDict> = {
     fbResendVerify: 'वेरिफिकेशन Email फिर भेजें',
     fbVerifySent: 'वेरिफिकेशन लिंक आपके Email पर भेज दिया गया है!',
     fbEmailAuthDisabled: 'Email/Password लॉगिन Firebase Console में चालू नहीं है — Google से लॉगिन करें या Firebase Console में Email/Password ऑन करें।',
+    fbUnauthorizedDomain: 'यह वेबसाइट लिंक ({host}) Firebase Authorized domains में जुड़ा नहीं है। Firebase Console → Authentication → Settings → Authorized domains में इसे जोड़ें।',
+    fbPopupBlocked: 'ब्राउज़र ने लॉगिन पॉप-अप रोक दिया — कृपया पॉप-अप की अनुमति दें या दोबारा कोशिश करें।',
     fbErrPrefix: 'त्रुटि: ',
     lockLbl: 'पासवर्ड या कोड डालें:',
     login: 'लॉगिन करें',
@@ -257,6 +261,8 @@ export const LangData: Record<LangCode, LangDict> = {
     fbResendVerify: 'વેરિફિકેશન Email ફરી મોકલો',
     fbVerifySent: 'વેરિફિકેશન લિંક તમારા Email પર મોકલી છે!',
     fbEmailAuthDisabled: 'Firebase Console માં Email/Password ચાલુ નથી — Google થી લોગિન કરો અથવા Console માં Email/Password ચાલુ કરો.',
+    fbUnauthorizedDomain: 'આ વેબસાઇટ ડોમેન ({host}) Firebase Authorized domains માં ઉમેરેલ નથી. Firebase Console → Authentication → Settings → Authorized domains માં ઉમેરો.',
+    fbPopupBlocked: 'બ્રાઉઝરે લોગિન પોપ-અપ રોક્યું છે — કૃપા કરીને પોપ-અપ પરવાનગી આપો અને ફરી પ્રયાસ કરો.',
     fbErrPrefix: 'ભૂલ: ',
     lockLbl: 'પાસવર્ડ અથવા કોડ લખો:',
     login: 'લોગિન કરો',
@@ -367,6 +373,8 @@ export const LangData: Record<LangCode, LangDict> = {
     fbResendVerify: 'Resend verification email',
     fbVerifySent: 'Verification email sent!',
     fbEmailAuthDisabled: 'Email/Password sign-in is disabled in Firebase Console. Use Google Login or enable Email/Password in Console.',
+    fbUnauthorizedDomain: 'Domain ({host}) is not authorized in Firebase. Add it under Firebase Console → Authentication → Settings → Authorized domains.',
+    fbPopupBlocked: 'Browser blocked the sign-in popup. Allow popups and try again.',
     fbErrPrefix: 'Error: ',
     lockLbl: 'Enter Password or Code:',
     login: 'Login Now',
