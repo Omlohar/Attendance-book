@@ -1,0 +1,167 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --p: #054d44;
+  --a: #10b981;
+  --bg: #bbf7d0;
+  --c: #dcfce7;
+  --in: #f0fdf4;
+  --d: #bbf7d0;
+  --b: #86efac;
+  --t: #064e3b;
+  --ec: #15803d;
+  --pc: #b91c1c;
+  --bd: #0f172a;
+}
+
+html,
+body,
+#root,
+#appRoot {
+  height: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: "DM Sans", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, -apple-system, sans-serif;
+  background-color: var(--bg);
+  color: var(--t);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.font-display {
+  font-family: "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+}
+
+.font-num {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+#printSheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  html,
+  body,
+  #root {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  #appRoot {
+    display: none !important;
+  }
+  #printSheet {
+    display: block !important;
+    width: 100%;
+    color: #0f172a;
+    font-family: "DM Sans", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  }
+  .pdf-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 3px solid #054d44;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  .pdf-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pdf-logo {
+    width: 46px;
+    height: 46px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+  }
+  .pdf-meta {
+    text-align: right;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .pdf-summary {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .pdf-card {
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 5px;
+    text-align: center;
+    background: #f8fafc;
+  }
+  .pdf-card span {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    color: #475569;
+  }
+  .pdf-card b {
+    display: block;
+    font-size: 14px;
+    margin-top: 3px;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+  }
+  .pdf-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+  }
+  .pdf-table thead {
+    display: table-header-group;
+  }
+  .pdf-table th {
+    background: #054d44 !important;
+    color: #ffffff !important;
+    padding: 7px 6px;
+    text-align: left;
+    border: 1px solid #054d44;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pdf-table td {
+    padding: 6px;
+    border: 1px solid #cbd5e1;
+  }
+  .pdf-table tr {
+    page-break-inside: avoid;
+  }
+  .pdf-table tbody tr:nth-child(even) {
+    background: #f8fafc;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pdf-total-row td {
+    background: #e2e8f0 !important;
+    font-weight: 800;
+    border-top: 2px solid #054d44;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pdf-foot {
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1px solid #cbd5e1;
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: #475569;
+  }
+}

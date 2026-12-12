@@ -1,0 +1,141 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^20[2-3][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'name', 'site', 'rate', 'catIdx', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('name' in data) || (data.name is string && data.name.size() <= 100))
+        && (!('site' in data) || (data.site is string && data.site.size() <= 120))
+        && (!('rate' in data) || (data.rate is number && data.rate >= 0 && data.rate <= 1000000))
+        && (!('catIdx' in data) || (data.catIdx is int && data.catIdx >= 0 && data.catIdx <= 5))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AttendanceEntry
+    function isValidAttendanceEntry(data, userId, entryId) {
+      return data.keys().hasAll(['id', 'ownerId', 'date', 'site', 'name', 'att', 'attIdx', 'bhada', 'earn', 'paid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'date', 'workerName', 'site', 'name', 'att', 'attIdx', 'rate', 'bhada', 'earn', 'paid', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == entryId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidDateStr(data.date)
+        && (!('workerName' in data) || (data.workerName is string && data.workerName.size() <= 100))
+        && data.site is string && data.site.size() >= 1 && data.site.size() <= 120
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.att is number && data.att >= 0 && data.att <= 10
+        && data.attIdx is int && data.attIdx >= 0 && data.attIdx <= 5
+        && (!('rate' in data) || (data.rate is number && data.rate >= 0 && data.rate <= 1000000))
+        && data.bhada is number && data.bhada >= 0 && data.bhada <= 1000000
+        && data.earn is number && data.earn >= 0 && data.earn <= 10000000
+        && data.paid is number && data.paid >= 0 && data.paid <= 10000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // User Profiles (PII Isolated to Owner Only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name', 'site', 'rate', 'catIdx', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      // Subcollection: Daily Attendance Entries (Master Gate checks parent /users/{userId})
+      match /entries/{entryId} {
+        allow get: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidAttendanceEntry(incoming(), userId, entryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidAttendanceEntry(incoming(), userId, entryId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'workerName', 'site', 'name', 'att', 'attIdx', 'rate', 'bhada', 'earn', 'paid', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

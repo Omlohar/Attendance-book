@@ -1,0 +1,143 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and default attendance ledger settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address.",
+          "maxLength": 200
+        },
+        "name": {
+          "type": "string",
+          "description": "Default worker name.",
+          "maxLength": 100
+        },
+        "site": {
+          "type": "string",
+          "description": "Default work site or location.",
+          "maxLength": 120
+        },
+        "rate": {
+          "type": "number",
+          "description": "Default daily wage rate in INR."
+        },
+        "catIdx": {
+          "type": "integer",
+          "description": "Selected trade category index (0 to 5)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Profile creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Profile last updated server timestamp."
+        }
+      },
+      "required": ["uid", "createdAt", "updatedAt"]
+    },
+    "AttendanceEntry": {
+      "title": "AttendanceEntry",
+      "description": "A single daily attendance, wage, allowance, and advance payment entry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique entry document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "Entry date in YYYY-MM-DD format (2026-2030).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^20[2-3][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "workerName": {
+          "type": "string",
+          "description": "Worker or staff member name for multi-worker ledger tracking.",
+          "maxLength": 100
+        },
+        "site": {
+          "type": "string",
+          "description": "Work site or place name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "description": "Attendance duty display text.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "att": {
+          "type": "number",
+          "description": "Duty multiplier (0, 0.5, 1, 1.5, 2)."
+        },
+        "attIdx": {
+          "type": "integer",
+          "description": "Duty option index (0 to 5)."
+        },
+        "rate": {
+          "type": "number",
+          "description": "Daily wage rate used for the entry in INR."
+        },
+        "bhada": {
+          "type": "number",
+          "description": "Travel or petrol allowance in INR."
+        },
+        "earn": {
+          "type": "number",
+          "description": "Total earned amount for the day in INR."
+        },
+        "paid": {
+          "type": "number",
+          "description": "Advance paid amount in INR."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp."
+        }
+      },
+      "required": ["id", "ownerId", "date", "site", "name", "att", "attIdx", "bhada", "earn", "paid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and default ledger settings scoped to the authenticated owner."
+    },
+    "/users/{userId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/AttendanceEntry" },
+      "description": "Private daily attendance and wage entries belonging to a specific user."
+    }
+  }
+}

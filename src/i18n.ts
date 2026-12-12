@@ -1,0 +1,447 @@
+import type { LangCode, ThemeColor, ThemePalette } from './types';
+
+export const ThemePalettes: Record<ThemeColor, ThemePalette> = {
+  '#054d44': { p: '#054d44', a: '#10b981', bg: '#bbf7d0', c: '#dcfce7', inBg: '#f0fdf4', d: '#bbf7d0', b: '#86efac', t: '#064e3b', ec: '#15803d', pc: '#b91c1c', bd: '#0f172a', dark: false },
+  '#1e3a8a': { p: '#1e3a8a', a: '#3b82f6', bg: '#bfdbfe', c: '#dbeafe', inBg: '#eff6ff', d: '#bfdbfe', b: '#93c5fd', t: '#1e3a8a', ec: '#15803d', pc: '#b91c1c', bd: '#0f172a', dark: false },
+  '#5b21b6': { p: '#5b21b6', a: '#8b5cf6', bg: '#ddd6fe', c: '#ede9fe', inBg: '#f5f3ff', d: '#ddd6fe', b: '#c4b5fd', t: '#4c1d95', ec: '#15803d', pc: '#b91c1c', bd: '#0f172a', dark: false },
+  '#334155': { p: '#334155', a: '#64748b', bg: '#cbd5e1', c: '#e2e8f0', inBg: '#f1f5f9', d: '#cbd5e1', b: '#94a3b8', t: '#0f172a', ec: '#15803d', pc: '#b91c1c', bd: '#0f172a', dark: false },
+  '#451a03': { p: '#451a03', a: '#d97706', bg: '#fde68a', c: '#fef3c7', inBg: '#fffbeb', d: '#fde68a', b: '#fcd34d', t: '#451a03', ec: '#15803d', pc: '#b91c1c', bd: '#0f172a', dark: false },
+  '#7c2d12': { p: '#7c2d12', a: '#ef4444', bg: '#fecaca', c: '#fee2e2', inBg: '#fef2f2', d: '#fecaca', b: '#fca5a5', t: '#7f1d1d', ec: '#15803d', pc: '#b91c1c', bd: '#0f172a', dark: false },
+  '#c2410c': { p: '#c2410c', a: '#f97316', bg: '#fed7aa', c: '#ffedd5', inBg: '#fff7ed', d: '#fed7aa', b: '#fdba74', t: '#7c2d12', ec: '#15803d', pc: '#b91c1c', bd: '#0f172a', dark: false },
+  '#0f172a': { p: '#0f172a', a: '#22c55e', bg: '#020617', c: '#1e293b', inBg: '#334155', d: '#0f172a', b: '#475569', t: '#f8fafc', ec: '#4ade80', pc: '#f87171', bd: '#020617', dark: true },
+};
+
+export interface LangDict {
+  title: string;
+  tagline: string;
+  tabCloud: string;
+  tabOff: string;
+  googleSignIn: string;
+  orDivider: string;
+  fbEmailPh: string;
+  fbPassPh: string;
+  fbLogin: string;
+  fbReg: string;
+  fbForgot: string;
+  fbReady: string;
+  fbNotReady: string;
+  fbSyncOn: string;
+  fbSyncOff: string;
+  fbCfgBtn: string;
+  fbCfgTitle: string;
+  fbCfgHint: string;
+  fbCfgSave: string;
+  fbCfgClear: string;
+  fbCfgSaved: string;
+  fbCfgInvalid: string;
+  fbCfgCleared: string;
+  fbNeedConfig: string;
+  fbFillBoth: string;
+  fbNeedEmail: string;
+  fbResetSent: string;
+  fbRegDone: string;
+  fbVerifyNeeded: string;
+  fbResendVerify: string;
+  fbVerifySent: string;
+  fbEmailAuthDisabled: string;
+  fbErrPrefix: string;
+  lockLbl: string;
+  login: string;
+  wa: string;
+  setup: string;
+  setupSub: string;
+  passSave: string;
+  passErr: string;
+  loginErr: string;
+  exitBtn: string;
+  exitQ: string;
+  exitSub: string;
+  exitYes: string;
+  exited: string;
+  excelBtn: string;
+  pdfBtn: string;
+  pdfToast: string;
+  pdfErr: string;
+  excelCopied: string;
+  totalRow: string;
+  copyHint: string;
+  closeWord: string;
+  yearLbl: string;
+  allYears: string;
+  allMonths: string;
+  months: string[];
+  attLbl: string;
+  dayUnit: string;
+  noData: string;
+  earn: string;
+  paid: string;
+  bal: string;
+  petrolLbl: string;
+  petrolWa: string;
+  nameLbl: string;
+  name: string;
+  siteLbl: string;
+  sitePh: string;
+  rate: string;
+  extra: string;
+  upad: string;
+  save: string;
+  share: string;
+  head: string[];
+  cats: string[];
+  atts: string[];
+  delQ: string;
+  noBtn: string;
+  yesBtn: string;
+  deleted: string;
+  success: string;
+  nameErr: string;
+  bkSave: string;
+  bkLoad: string;
+  bkDone: string;
+  bkErr: string;
+  allWorkers: string;
+  searchPh: string;
+  update: string;
+  cancelEdit: string;
+  updated: string;
+  editWord: string;
+  installApp: string;
+  iosTitle: string;
+  iosSteps: string;
+  offlineBanner: string;
+  themes: [ThemeColor, string][];
+}
+
+export const LangData: Record<LangCode, LangDict> = {
+  hi: {
+    title: 'डिजिटल अटेंडेंस बुक',
+    tagline: 'X डिजिटल सॉल्यूशन • क्रिएटेड बाय पंकज लोहार',
+    tabCloud: 'Cloud Login',
+    tabOff: 'Offline Lock',
+    googleSignIn: 'Google से लॉगिन करें',
+    orDivider: 'या Email से',
+    fbEmailPh: 'Email ID डालें',
+    fbPassPh: 'Password (कम से कम 6 अक्षर)',
+    fbLogin: 'लॉगिन करें',
+    fbReg: 'नया अकाउंट',
+    fbForgot: 'पासवर्ड भूल गए?',
+    fbReady: 'Firebase Ready',
+    fbNotReady: 'Offline / Config जोड़ें',
+    fbSyncOn: 'Cloud Sync',
+    fbSyncOff: 'Offline',
+    fbCfgBtn: 'Firebase Config जोड़ें / बदलें',
+    fbCfgTitle: 'Firebase कनेक्ट करें',
+    fbCfgHint: 'अपना कस्टम firebaseConfig यहाँ Paste करें (खाली छोड़ने या Reset करने पर बिल्ट-इन क्लाउड चालू रहेगा):',
+    fbCfgSave: 'कनेक्ट व सेव करें',
+    fbCfgClear: 'डिफ़ॉल्ट पर लौटें',
+    fbCfgSaved: 'Firebase सफलतापूर्वक कनेक्ट हो गया!',
+    fbCfgInvalid: 'सही firebaseConfig डालें (apiKey और projectId ज़रूरी है)',
+    fbCfgCleared: 'बिल्ट-इन Firebase पर वापस आ गए!',
+    fbNeedConfig: "पहले 'Firebase Config जोड़ें' दबाकर Config डालें या Offline Lock चुनें!",
+    fbFillBoth: 'कृपया Email और Password दोनों डालें!',
+    fbNeedEmail: 'कृपया पहले ऊपर अपना Email लिखें!',
+    fbResetSent: 'पासवर्ड रीसेट लिंक आपके Email पर भेज दिया गया है!',
+    fbRegDone: 'नया Cloud अकाउंट बन गया! कृपया Email वेरिफाई करें।',
+    fbVerifyNeeded: 'कृपया अपने Email पर आया वेरिफिकेशन लिंक कन्फर्म करें, फिर लॉगिन करें।',
+    fbResendVerify: 'वेरिफिकेशन Email फिर भेजें',
+    fbVerifySent: 'वेरिफिकेशन लिंक आपके Email पर भेज दिया गया है!',
+    fbEmailAuthDisabled: 'Email/Password लॉगिन Firebase Console में चालू नहीं है — Google से लॉगिन करें या Firebase Console में Email/Password ऑन करें।',
+    fbErrPrefix: 'त्रुटि: ',
+    lockLbl: 'पासवर्ड या कोड डालें:',
+    login: 'लॉगिन करें',
+    wa: 'WhatsApp से कोड लें',
+    setup: 'नया पासवर्ड बनाएँ',
+    setupSub: 'कम से कम 4 अंक या अक्षर लिखें',
+    passSave: 'पासवर्ड सेव करें',
+    passErr: 'कम से कम 4 अंकों का पासवर्ड डालें!',
+    loginErr: 'गलत पासवर्ड या कोड!',
+    exitBtn: 'बाहर निकलें (Exit)',
+    exitQ: 'क्या आप एप्लीकेशन से बाहर जाना चाहते हैं?',
+    exitSub: 'आपका सारा हिसाब सुरक्षित सेव है।',
+    exitYes: 'हाँ, बाहर जाएं',
+    exited: 'एप्लीकेशन से बाहर आ गए!',
+    excelBtn: 'Copy Excel',
+    pdfBtn: 'Save PDF',
+    pdfToast: "प्रिंट स्क्रीन में 'Save as PDF' चुनकर सेव करें",
+    pdfErr: 'PDF सेव करने के लिए इसे Chrome ब्राउज़र में खोलें',
+    excelCopied: 'Excel के लिए कॉपी हो गया! अब Excel में Paste करें',
+    totalRow: 'कुल टोटल',
+    copyHint: 'नीचे से कॉपी करके Excel या Google Sheets में Paste करें:',
+    closeWord: 'बंद करें',
+    yearLbl: 'ब्यौरा:',
+    allYears: 'सभी साल',
+    allMonths: 'सभी महीने',
+    months: ['जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
+    attLbl: 'हाजिरी',
+    dayUnit: 'दिन',
+    noData: 'इस महीने/साल का कोई हिसाब नहीं है',
+    earn: 'लेना',
+    paid: 'ऊपाड',
+    bal: 'बाकी',
+    petrolLbl: 'किराया',
+    petrolWa: 'किराया / पेट्रोल',
+    nameLbl: 'नाम',
+    name: 'नाम लिखें',
+    siteLbl: 'साइट / जगह',
+    sitePh: 'साइट / जगह',
+    rate: 'रेट (₹)',
+    extra: 'किराया/पेट्रोल (+)',
+    upad: 'ऊपाड (-)',
+    save: 'हिसाब सेव करें',
+    share: 'WhatsApp भेजें',
+    head: ['तारीख', 'साइट', 'हाजिरी', 'किराया', 'लेना', 'ऊपाड', 'हटाएं'],
+    cats: ['कारपेंटर', 'कड़िया', 'टाइल्स', 'पॉलिश', 'पीओपी', 'हेल्पर'],
+    atts: ['1 दिन', '1.5 दिन', '2 दिन', '0.5 दिन', 'छुट्टी', 'अमावस'],
+    delQ: 'क्या आप यह हिसाब हटाना चाहते हैं?',
+    noBtn: 'नहीं',
+    yesBtn: 'हाँ, हटाएं',
+    deleted: 'हिसाब हटा दिया गया!',
+    success: 'हिसाब सेव हो गया!',
+    nameErr: 'कृपया नाम लिखें!',
+    bkSave: 'बैकअप सेव',
+    bkLoad: 'बैकअप लोड',
+    bkDone: 'बैकअप सफलतापूर्वक वापस आ गया!',
+    bkErr: 'सही बैकअप फ़ाइल चुनें!',
+    allWorkers: 'सभी नाम',
+    searchPh: 'साइट, नाम या तारीख खोजें...',
+    update: 'बदलाव सेव करें',
+    cancelEdit: 'रद्द करें',
+    updated: 'हिसाब अपडेट हो गया!',
+    editWord: 'बदलें',
+    installApp: 'ऐप इंस्टॉल',
+    iosTitle: 'iPhone / iPad पर इंस्टॉल करें',
+    iosSteps: '1. Safari में नीचे Share बटन दबाएं।\n2. नीचे स्क्रॉल करके Add to Home Screen चुनें।',
+    offlineBanner: 'ऑफ़लाइन मोड — सेव किया गया डेटा चल रहा है',
+    themes: [
+      ['#054d44', 'हरा'],
+      ['#1e3a8a', 'ब्लू'],
+      ['#5b21b6', 'जामुनी'],
+      ['#334155', 'ग्रे'],
+      ['#451a03', 'ब्राउन'],
+      ['#7c2d12', 'मैरून'],
+      ['#c2410c', 'संतरी'],
+      ['#0f172a', 'डार्क'],
+    ],
+  },
+  gu: {
+    title: 'ડિજિટલ અટેન્ડન્સ બુક',
+    tagline: 'X ડિજિટલ સોલ્યુશન • ક્રિએટેડ બાય પંકજ લોહાર',
+    tabCloud: 'Cloud Login',
+    tabOff: 'Offline Lock',
+    googleSignIn: 'Google થી લોગિન કરો',
+    orDivider: 'અથવા Email થી',
+    fbEmailPh: 'Email ID લખો',
+    fbPassPh: 'Password (ઓછામાં ઓછા 6 અક્ષર)',
+    fbLogin: 'લોગિન કરો',
+    fbReg: 'નવું એકાઉન્ટ',
+    fbForgot: 'પાસવર્ડ ભૂલી ગયા?',
+    fbReady: 'Firebase Ready',
+    fbNotReady: 'Offline / Config ઉમેરો',
+    fbSyncOn: 'Cloud Sync',
+    fbSyncOff: 'Offline',
+    fbCfgBtn: 'Firebase Config ઉમેરો / બદલો',
+    fbCfgTitle: 'Firebase કનેક્ટ કરો',
+    fbCfgHint: 'તમારો કસ્ટમ firebaseConfig અહીં Paste કરો (Reset કરવાથી બિલ્ટ-ઇન ક્લાઉડ ચાલુ રહેશે):',
+    fbCfgSave: 'કનેક્ટ અને સેવ કરો',
+    fbCfgClear: 'ડિફોલ્ટ પર જાઓ',
+    fbCfgSaved: 'Firebase સફળતાપૂર્વક કનેક્ટ થઈ ગયું!',
+    fbCfgInvalid: 'સાચો firebaseConfig નાખો (apiKey અને projectId જરૂરી છે)',
+    fbCfgCleared: 'ડિફોલ્ટ Firebase પર પાછા આવ્યા!',
+    fbNeedConfig: "પહેલા 'Firebase Config ઉમેરો' પર ક્લિક કરીને Config નાખો અથવા Offline Lock વાપરો!",
+    fbFillBoth: 'કૃપા કરીને Email અને Password બંને લખો!',
+    fbNeedEmail: 'કૃપા કરીને પહેલા Email લખો!',
+    fbResetSent: 'પાસવર્ડ રીસેટ લિંક તમારા Email પર મોકલી છે!',
+    fbRegDone: 'નવું Cloud એકાઉન્ટ બની ગયું! કૃપા કરીને Email વેરિફાય કરો.',
+    fbVerifyNeeded: 'કૃપા કરીને તમારા Email પર આવેલ વેરિફિકેશન લિંક કન્ફર્મ કરો.',
+    fbResendVerify: 'વેરિફિકેશન Email ફરી મોકલો',
+    fbVerifySent: 'વેરિફિકેશન લિંક તમારા Email પર મોકલી છે!',
+    fbEmailAuthDisabled: 'Firebase Console માં Email/Password ચાલુ નથી — Google થી લોગિન કરો અથવા Console માં Email/Password ચાલુ કરો.',
+    fbErrPrefix: 'ભૂલ: ',
+    lockLbl: 'પાસવર્ડ અથવા કોડ લખો:',
+    login: 'લોગિન કરો',
+    wa: 'WhatsApp થી કોડ લો',
+    setup: 'નવો પાસવર્ડ બનાવો',
+    setupSub: 'ઓછામાં ઓછા 4 અંક કે અક્ષર લખો',
+    passSave: 'પાસવર્ડ સેવ કરો',
+    passErr: 'ઓછામાં ઓછા 4 અંકનો પાસવર્ડ નાખો!',
+    loginErr: 'ખોટો પાસવર્ડ અથવા કોડ!',
+    exitBtn: 'બહાર નીકળો (Exit)',
+    exitQ: 'શું તમે એપ્લિકેશનમાંથી બહાર જવા માંગો છો?',
+    exitSub: 'તમારો બધો હિસાબ સુરક્ષિત સેવ છે.',
+    exitYes: 'હા, બહાર જાઓ',
+    exited: 'એપ્લિકેશનમાંથી બહાર આવી ગયા!',
+    excelBtn: 'Copy Excel',
+    pdfBtn: 'Save PDF',
+    pdfToast: "પ્રિન્ટ સ્ક્રીનમાં 'Save as PDF' પસંદ કરીને સેવ કરો",
+    pdfErr: 'PDF સેવ કરવા માટે Chrome બ્રાઉઝરમાં ખોલો',
+    excelCopied: 'Excel માટે કોપી થઈ ગયું! હવે Excel માં Paste કરો',
+    totalRow: 'કુલ ટોટલ',
+    copyHint: 'નીચેથી કોપી કરીને Excel કે Google Sheets માં Paste કરો:',
+    closeWord: 'બંધ કરો',
+    yearLbl: 'હિસાબ:',
+    allYears: 'બધા વર્ષ',
+    allMonths: 'બધા મહિના',
+    months: ['જાન્યુઆરી', 'ફેબ્રુઆરી', 'માર્ચ', 'એપ્રિલ', 'મે', 'જૂન', 'જુલાઈ', 'ઓગસ્ટ', 'સપ્ટેમ્બર', 'ઓક્ટોબર', 'નવેમ્બર', 'ડિસેમ્બર'],
+    attLbl: 'હાજરી',
+    dayUnit: 'દિવસ',
+    noData: 'આ મહિના/વર્ષનો કોઈ હિસાબ નથી',
+    earn: 'લેવાના',
+    paid: 'ઉપાડ',
+    bal: 'બાકી',
+    petrolLbl: 'કિરાયું',
+    petrolWa: 'ભાડું / પેટ્રોલ',
+    nameLbl: 'નામ',
+    name: 'નામ લખો',
+    siteLbl: 'સાઇટ / જગ્યા',
+    sitePh: 'સાઇટ / જગ્યા',
+    rate: 'ભાવ (₹)',
+    extra: 'ભાડું/પેટ્રોલ (+)',
+    upad: 'ઉપાડ (-)',
+    save: 'હિસાબ સેવ કરો',
+    share: 'WhatsApp મોકલો',
+    head: ['તારીખ', 'સાઇટ', 'હાજરી', 'કિરાયું', 'લેવાના', 'ઉપાડ', 'કાઢો'],
+    cats: ['સુથાર', 'કડિયા', 'ટાઇલ્સ', 'પોલિશ', 'પીઓપી', 'મજૂર'],
+    atts: ['૧ દિવસ', '૧.૫ દિવસ', '૨ દિવસ', '૦.૫ દિવસ', 'રજા', 'અમાસ'],
+    delQ: 'શું તમે આ હિસાબ કાઢવા માંગો છો?',
+    noBtn: 'ના',
+    yesBtn: 'હા, કાઢો',
+    deleted: 'હિસાબ કાઢી નાખ્યો!',
+    success: 'હિસાબ સેવ થઈ ગયું!',
+    nameErr: 'કૃપા કરીને નામ લખો!',
+    bkSave: 'બેકઅપ સેવ',
+    bkLoad: 'બેકઅપ લોડ',
+    bkDone: 'બેકઅપ સફળતાપૂર્વક આવી ગયું!',
+    bkErr: 'સાચી બેકઅપ ફાઇલ પસંદ કરો!',
+    allWorkers: 'બધા નામ',
+    searchPh: 'સાઇટ, નામ કે તારીખ શોધો...',
+    update: 'ફેરફાર સેવ કરો',
+    cancelEdit: 'રદ કરો',
+    updated: 'હિસાબ અપડેટ થઈ ગયું!',
+    editWord: 'સુધારો',
+    installApp: 'એપ ઇન્સ્ટોલ',
+    iosTitle: 'iPhone / iPad પર ઇન્સ્ટોલ કરો',
+    iosSteps: '1. Safari માં નીચે Share બટન દબાવો.\n2. નીચે જઈને Add to Home Screen પસંદ કરો.',
+    offlineBanner: 'ઓફલાઇન મોડ — સેવ કરેલો ડેટા ચાલુ છે',
+    themes: [
+      ['#054d44', 'લીલો'],
+      ['#1e3a8a', 'બ્લુ'],
+      ['#5b21b6', 'જામુની'],
+      ['#334155', 'ગ્રે'],
+      ['#451a03', 'બ્રાઉન'],
+      ['#7c2d12', 'મરૂન'],
+      ['#c2410c', 'નારંગી'],
+      ['#0f172a', 'ડાર્ક'],
+    ],
+  },
+  en: {
+    title: 'Digital Attendance Book',
+    tagline: 'X Digital Solution • Created by Pankaj Lohar',
+    tabCloud: 'Cloud Login',
+    tabOff: 'Offline Lock',
+    googleSignIn: 'Continue with Google',
+    orDivider: 'or with Email',
+    fbEmailPh: 'Enter Email ID',
+    fbPassPh: 'Password (Min 6 chars)',
+    fbLogin: 'Login',
+    fbReg: 'New Account',
+    fbForgot: 'Forgot Password?',
+    fbReady: 'Firebase Ready',
+    fbNotReady: 'Offline / Add Config',
+    fbSyncOn: 'Cloud Sync',
+    fbSyncOff: 'Offline',
+    fbCfgBtn: 'Add / Edit Firebase Config',
+    fbCfgTitle: 'Connect Firebase',
+    fbCfgHint: 'Paste a custom firebaseConfig below (or reset to use the built-in cloud database):',
+    fbCfgSave: 'Connect & Save',
+    fbCfgClear: 'Use Default',
+    fbCfgSaved: 'Firebase connected successfully!',
+    fbCfgInvalid: 'Invalid config! apiKey and projectId are required.',
+    fbCfgCleared: 'Restored built-in Firebase configuration!',
+    fbNeedConfig: "Tap 'Add / Edit Firebase Config' first or use Offline Lock!",
+    fbFillBoth: 'Please enter both Email and Password!',
+    fbNeedEmail: 'Please enter your Email first!',
+    fbResetSent: 'Password reset link sent to your Email!',
+    fbRegDone: 'Cloud account created! Please verify your email.',
+    fbVerifyNeeded: 'Please verify your email via the link sent to your inbox before syncing.',
+    fbResendVerify: 'Resend verification email',
+    fbVerifySent: 'Verification email sent!',
+    fbEmailAuthDisabled: 'Email/Password sign-in is disabled in Firebase Console. Use Google Login or enable Email/Password in Console.',
+    fbErrPrefix: 'Error: ',
+    lockLbl: 'Enter Password or Code:',
+    login: 'Login Now',
+    wa: 'Get Code on WhatsApp',
+    setup: 'Create New Password',
+    setupSub: 'Enter minimum 4 digits or characters',
+    passSave: 'Save Password',
+    passErr: 'Minimum 4 characters required!',
+    loginErr: 'Wrong Password or Code!',
+    exitBtn: 'Exit Application',
+    exitQ: 'Do you want to exit the application?',
+    exitSub: 'All your records are safely saved.',
+    exitYes: 'Yes, Exit',
+    exited: 'Exited application!',
+    excelBtn: 'Copy Excel',
+    pdfBtn: 'Save PDF',
+    pdfToast: "Choose 'Save as PDF' in the Print dialog",
+    pdfErr: 'Open in Chrome browser to Save PDF',
+    excelCopied: 'Copied for Excel! Paste in Excel / Sheets',
+    totalRow: 'Grand Total',
+    copyHint: 'Copy below and Paste into Excel or Google Sheets:',
+    closeWord: 'Close',
+    yearLbl: 'Report:',
+    allYears: 'All Years',
+    allMonths: 'All Months',
+    months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    attLbl: 'Duty',
+    dayUnit: 'Days',
+    noData: 'No entries for this period',
+    earn: 'Earn',
+    paid: 'Paid',
+    bal: 'Bal',
+    petrolLbl: 'Rent',
+    petrolWa: 'Rent / Petrol',
+    nameLbl: 'Name',
+    name: 'Enter Name',
+    siteLbl: 'Site / Place',
+    sitePh: 'Site / Place',
+    rate: 'Rate (₹)',
+    extra: 'Rent/Petrol (+)',
+    upad: 'Paid (-)',
+    save: 'Save Entry',
+    share: 'WhatsApp',
+    head: ['Date', 'Site', 'Duty', 'Rent', 'Earn', 'Paid', 'Del'],
+    cats: ['Carpenter', 'Mason', 'Tiles', 'Polish', 'P.O.P', 'Helper'],
+    atts: ['1 Day', '1.5 Day', '2 Day', '0.5 Day', 'Holiday', 'Amavas'],
+    delQ: 'Delete this entry?',
+    noBtn: 'No',
+    yesBtn: 'Yes, Delete',
+    deleted: 'Entry deleted!',
+    success: 'Entry saved!',
+    nameErr: 'Please enter Name!',
+    bkSave: 'Backup',
+    bkLoad: 'Restore',
+    bkDone: 'Backup restored successfully!',
+    bkErr: 'Please choose a valid backup file!',
+    allWorkers: 'All Names',
+    searchPh: 'Search site, name, or date...',
+    update: 'Update Entry',
+    cancelEdit: 'Cancel',
+    updated: 'Entry updated!',
+    editWord: 'Edit',
+    installApp: 'Install App',
+    iosTitle: 'Install on iPhone / iPad',
+    iosSteps: '1. Tap the Share button in Safari toolbar.\n2. Scroll down and tap Add to Home Screen.',
+    offlineBanner: 'Offline Mode — Cached data active',
+    themes: [
+      ['#054d44', 'Green'],
+      ['#1e3a8a', 'Blue'],
+      ['#5b21b6', 'Purple'],
+      ['#334155', 'Grey'],
+      ['#451a03', 'Brown'],
+      ['#7c2d12', 'Maroon'],
+      ['#c2410c', 'Orange'],
+      ['#0f172a', 'Dark'],
+    ],
+  },
+};

@@ -1,0 +1,6 @@
+{
+  "name": "Digital Attendance Book - X Digital Solution",
+  "description": "Multilingual daily attendance, wage, allowance, and advance ledger book by X Digital Solution (Pankaj Lohar) with Firebase cloud sync, offline lock, Excel copy, PDF export, and WhatsApp reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

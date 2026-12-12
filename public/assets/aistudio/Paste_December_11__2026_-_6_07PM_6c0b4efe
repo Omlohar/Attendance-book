@@ -1,0 +1,2555 @@
+बहुत बढ़िया! अब मैंने ऐप के **Cloud Login स्क्रीन के अंदर ही `Firebase Config जोड़ें / बदलें` बटन** लगा दिया है—ताकि आपको कोड के अंदर जाकर कुछ भी एडिट न करना पड़े।
+
+### अब आपको बस इतना करना है (बिना कोड छेड़े):
+1. ऐप खोलें → ऊपर **Cloud Login** टैब में नीचे **`Firebase Config जोड़ें / बदलें`** बटन पर क्लिक करें (या ऊपर `Offline / Config जोड़ें` पट्टी पर क्लिक करें)।
+2. [console.firebase.google.com](https://console.firebase.google.com/) → अपना प्रोजेक्ट → **⚙️ Project Settings** → **Your apps** से अपना पूरा **`firebaseConfig`** कॉपी करें।
+3. ऐप के बॉक्स में सीधे **Paste** करके **`कनेक्ट व सेव करें`** दबा दें—तुरंत **`Firebase Ready`** हो जाएगा और आप **Login / New Account** से अपना सारा डेटा क्लाउड में सिंक कर पाएंगे!
+
+*(सावधानी: Firebase में **Authentication (Email/Password)** और **Firestore Database** चालू होना ज़रूरी है।)*
+
+यहाँ आपका **पूरा अपडेटेड कोड** है:
+
+```html
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>डिजिटल अटेंडेंस बुक - X डिजिटल सॉल्यूशन | पंकज लोहार</title>
+    <link id="favIcon" rel="icon" type="image/png">
+    <!-- Firebase SDK (v13.4.0 Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
+    <style>
+        :root {
+            --p: #054d44;
+            --a: #10b981;
+            --bg: #bbf7d0;
+            --c: #dcfce7;
+            --in: #f0fdf4;
+            --d: #bbf7d0;
+            --b: #86efac;
+            --t: #064e3b;
+            --ec: #15803d;
+            --pc: #b91c1c;
+        }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--t); transition: background 0.25s, color 0.25s; }
+
+        /* स्क्रीन पर प्रिंट शीट छिपी रहेगी */
+        #printSheet { display: none; }
+
+        /* लॉक व पासवर्ड सेटअप स्क्रीन (ऐप चालू होने से पहले) */
+        #lockSystem, #passSetup {
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(155deg, var(--p), #0f172a);
+            position: fixed;
+            width: 100%;
+            top: 0;
+            left: 0;
+            z-index: 1000;
+            padding: 14px;
+            overflow-y: auto;
+        }
+        #passSetup { display: none; z-index: 1001; }
+        .lock-box {
+            background: var(--in);
+            color: var(--t);
+            padding: 18px 16px;
+            border-radius: 18px;
+            width: 100%;
+            max-width: 355px;
+            text-align: center;
+            box-shadow: 0 20px 45px rgba(0,0,0,0.45);
+            border: 2px solid var(--a);
+        }
+        .lock-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; }
+        .fb-pill {
+            font-size: 9.5px;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: var(--d);
+            border: 1px solid var(--b);
+            color: var(--t);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+        }
+        .lock-lang {
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-weight: 700;
+            background: var(--d);
+            color: var(--t);
+            border: 1px solid var(--b);
+            font-size: 11px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .lock-logo {
+            width: 50px;
+            height: 50px;
+            object-fit: contain;
+            border-radius: 11px;
+            border: 1.5px solid var(--b);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+            background: #ffffff;
+            margin: 2px auto 6px auto;
+            display: block;
+        }
+        .lock-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            margin: 10px 0 8px 0;
+            padding: 3px;
+            background: var(--d);
+            border-radius: 10px;
+            border: 1px solid var(--b);
+        }
+        .lock-tab {
+            padding: 6px 4px;
+            border: none;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--t);
+            font-weight: 800;
+            font-size: 11px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        .lock-tab.active {
+            background: var(--p);
+            color: #ffffff;
+        }
+        .req-box {
+            border: 2px dashed var(--a);
+            padding: 9px;
+            margin: 8px 0;
+            border-radius: 10px;
+            background: var(--d);
+            font-size: 24px;
+            font-weight: 900;
+            color: var(--t);
+            letter-spacing: 1.5px;
+        }
+        .in-field {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0 8px 0;
+            border-radius: 8px;
+            border: 1.5px solid var(--b);
+            background: var(--c);
+            color: var(--t);
+            font-size: 14px;
+            text-align: center;
+            font-weight: 700;
+            outline: none;
+        }
+        .in-field:focus { border-color: var(--p); }
+        .forgot-btn {
+            background: transparent;
+            border: none;
+            color: var(--t);
+            font-size: 11px;
+            font-weight: 700;
+            text-decoration: underline;
+            cursor: pointer;
+            margin-top: 6px;
+            opacity: 0.85;
+        }
+        .fb-cfg-btn {
+            width: 100%;
+            margin-top: 8px;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: 1px dashed var(--a);
+            background: var(--d);
+            color: var(--t);
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        /* मुख्य ऐप (लॉगिन होने तक छिपा रहेगा) */
+        #app {
+            display: none;
+            max-width: 600px;
+            margin: auto;
+            background: var(--c);
+            height: 100vh;
+            height: 100dvh;
+            flex-direction: column;
+            overflow-y: auto;
+            box-shadow: 0 0 24px rgba(0,0,0,0.16);
+            transition: background 0.25s;
+        }
+        .header, .year-bar, .dash, .form, .backup-bar, .about-plain-wrap, .exit-bottom-wrap { flex-shrink: 0; }
+
+        /* प्रोफेशनल हेडर */
+        .header {
+            background: linear-gradient(155deg, rgba(255,255,255,0.08) 0%, rgba(0,0,0,0.22) 100%), var(--p);
+            color: #ffffff;
+            padding: 7px 10px 6px 10px;
+            border-bottom: 2.5px solid var(--a);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+        }
+        .brand-row { display: flex; align-items: center; gap: 9px; }
+        .ico-logo {
+            width: 35px;
+            height: 35px;
+            object-fit: contain;
+            flex-shrink: 0;
+            border-radius: 8px;
+            border: 1.5px solid rgba(255,255,255,0.45);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+            background: #ffffff;
+        }
+        .brand-text { min-width: 0; flex: 1; }
+        .brand-title {
+            margin: 0;
+            font-size: 14.5px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+            line-height: 1.2;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .brand-sub {
+            font-size: 9.5px;
+            font-weight: 600;
+            color: rgba(255,255,255,0.86);
+            margin-top: 2px;
+            line-height: 1.2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cloud-badge {
+            font-size: 9px;
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.25);
+            border: 1px solid rgba(255,255,255,0.35);
+            color: #ffffff;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            margin-top: 5px;
+            padding-top: 5px;
+            border-top: 1px solid rgba(255,255,255,0.16);
+        }
+        .date-pill {
+            background: rgba(0,0,0,0.24);
+            color: #fde68a;
+            padding: 2.5px 8px;
+            border-radius: 999px;
+            font-size: 9.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border: 1px solid rgba(255,255,255,0.12);
+            min-width: 0;
+        }
+        .header-ctrls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+        .ico { width: 15px; height: 15px; vertical-align: middle; object-fit: contain; flex-shrink: 0; pointer-events: none; }
+        .ico-sm { width: 11px; height: 11px; vertical-align: middle; object-fit: contain; flex-shrink: 0; pointer-events: none; }
+
+        .theme-dd { position: relative; }
+        .theme-btn {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 0 7px;
+            border-radius: 999px;
+            font-weight: 700;
+            background: rgba(255,255,255,0.16);
+            color: #ffffff;
+            border: 1px solid rgba(255,255,255,0.28);
+            cursor: pointer;
+            font-size: 10.5px;
+            height: 22px;
+        }
+        .theme-menu { display: none; position: absolute; right: 0; top: 120%; background: var(--in); color: var(--t); border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); min-width: 125px; z-index: 99; overflow: hidden; border: 1px solid var(--b); }
+        .theme-menu.open { display: block; }
+        .theme-opt { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--b); }
+        .theme-opt:hover, .theme-opt.active { background: var(--d); }
+
+        #appLang {
+            padding: 0 6px;
+            border-radius: 999px;
+            font-weight: 700;
+            background: rgba(255,255,255,0.16);
+            color: #ffffff;
+            border: 1px solid rgba(255,255,255,0.28);
+            font-size: 10.5px;
+            height: 22px;
+            cursor: pointer;
+        }
+        #appLang option { color: #0f172a; background: #ffffff; }
+
+        /* ब्यौरा फ़िल्टर बार */
+        .year-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 10px 2px 10px; background: var(--d); }
+        .year-lbl-wrap { display: flex; align-items: center; gap: 5px; font-weight: 800; font-size: 11px; color: var(--t); white-space: nowrap; }
+        .filter-group { display: flex; gap: 5px; align-items: center; }
+        #yearFilter, #monthFilter { padding: 2px 6px; border-radius: 6px; font-weight: bold; background: var(--in); color: var(--t); border: 1px solid var(--b); font-size: 11px; cursor: pointer; height: 24px; }
+
+        /* डैशबोर्ड के 5 कार्ड्स */
+        .dash { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px 6px 5px 6px; background: var(--d); border-bottom: 1px solid var(--b); }
+        .stat {
+            padding: 4px 2px;
+            border-radius: 7px;
+            text-align: center;
+            color: white;
+            font-size: 9px;
+            line-height: 1.1;
+            border: 1px solid rgba(255,255,255,0.16);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.14);
+        }
+        .stat-lbl { display: inline-flex; align-items: center; justify-content: center; gap: 2px; white-space: nowrap; opacity: 0.95; }
+        .stat b { display: block; font-size: 11px; margin-top: 2px; white-space: nowrap; font-weight: 800; }
+
+        /* फॉर्म */
+        .form { padding: 5px 9px 2px 9px; }
+        .date-row { display: grid; grid-template-columns: 0.85fr 1.6fr 0.95fr; gap: 5px; }
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+        .row-3 { display: grid; grid-template-columns: 0.95fr 1.15fr 0.9fr; gap: 5px; }
+        .btn-row { display: grid; grid-template-columns: 1.05fr 1fr; gap: 6px; margin-bottom: 2px; }
+
+        .in { width: 100%; height: 29px; padding: 3px 7px; margin-bottom: 4px; border: 1.5px solid var(--b); border-radius: 6px; background: var(--in); color: var(--t); font-size: 11.5px; font-weight: 600; outline: none; }
+        .in:focus { border-color: var(--p); }
+        .in::placeholder { color: var(--t); opacity: 0.65; }
+        .btn { width: 100%; height: 31px; padding: 0 6px; border: none; border-radius: 7px; font-weight: 800; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; box-shadow: 0 2px 5px rgba(0,0,0,0.14); }
+        .btn:active { transform: scale(0.98); }
+        .save-btn { background: var(--p); color: white; }
+        .share-btn { background: #25d366; color: white; }
+
+        /* टेबल */
+        .table-area { flex: 1; min-height: 70px; overflow-y: auto; overflow-x: hidden; padding: 0 6px; }
+        table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+        th { position: sticky; top: 0; z-index: 2; background: var(--d); color: var(--t); padding: 5px 2px; text-align: left; font-size: 10px; white-space: nowrap; }
+        td { padding: 4px 2px; border-bottom: 1px solid var(--b); color: var(--t); word-break: break-word; vertical-align: middle; }
+        td:first-child { white-space: nowrap; font-size: 10px; }
+        th:last-child, td:last-child { text-align: center; width: 34px; }
+        .earn-txt { color: var(--ec); font-weight: bold; white-space: nowrap; }
+        .paid-txt { color: var(--pc); font-weight: bold; white-space: nowrap; }
+        .pet-txt { font-weight: 700; white-space: nowrap; opacity: 0.9; }
+        .del-btn {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 6px;
+            cursor: pointer;
+            width: 30px;
+            height: 25px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .del-btn:active { background: rgba(239, 68, 68, 0.25); transform: scale(0.94); }
+
+        /* 4 बटन बार: Copy Excel + Save PDF + बैकअप सेव + बैकअप लोड */
+        .backup-bar { display: grid; grid-template-columns: 1.05fr 0.95fr 1fr 1fr; gap: 4px; padding: 4px 7px; background: var(--d); border-top: 1px solid var(--b); }
+        .bk-btn { width: 100%; height: 26px; padding: 0 3px; border-radius: 6px; border: 1px solid var(--b); background: var(--in); color: var(--t); font-weight: 700; font-size: 9.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; }
+        .bk-excel { background: #15803d; color: #ffffff; border-color: #166534; }
+        .bk-pdf { background: #0369a1; color: #ffffff; border-color: #075985; }
+        .bk-btn:active { transform: scale(0.97); }
+
+        /* सेंटर में छोटा About (बिना किसी कंटेनर/बॉक्स के, सिर्फ शब्द) */
+        .about-plain-wrap {
+            text-align: center;
+            padding: 3px 9px 1px 9px;
+            background: var(--c);
+            border-top: 1px solid var(--b);
+        }
+        .about-word-btn {
+            background: transparent;
+            border: none;
+            padding: 1px 6px;
+            margin: 0;
+            color: var(--t);
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            text-decoration: underline;
+            letter-spacing: 0.3px;
+        }
+        .contact-plain-mail {
+            display: block;
+            color: var(--t);
+            opacity: 0.85;
+            font-size: 9px;
+            font-weight: 700;
+            text-decoration: none;
+            margin-top: 1px;
+        }
+
+        /* सबसे नीचे Exit बटन */
+        .exit-bottom-wrap {
+            padding: 3px 9px 6px 9px;
+            background: var(--c);
+        }
+        .exit-bottom-btn {
+            background: linear-gradient(145deg, #ef4444, #b91c1c);
+            color: #ffffff;
+            height: 29px;
+            font-size: 11.5px;
+            border-radius: 7px;
+        }
+
+        /* मोडल */
+        .modal-bg {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(3px);
+            z-index: 2500;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+        }
+        .modal-bg.open { display: flex; }
+        .modal-card {
+            background: var(--in);
+            color: var(--t);
+            width: 100%;
+            max-width: 410px;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1.5px solid var(--b);
+            box-shadow: 0 20px 45px rgba(0,0,0,0.45);
+        }
+        .modal-banner {
+            background: linear-gradient(135deg, var(--p), #0f172a);
+            color: #ffffff;
+            padding: 14px 15px;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            border-bottom: 2.5px solid var(--a);
+        }
+        .modal-badge {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.16);
+            border: 1px solid rgba(255,255,255,0.28);
+            font-size: 9px;
+            font-weight: 700;
+            color: #fde68a;
+            letter-spacing: 0.3px;
+        }
+        .modal-body {
+            padding: 12px 14px;
+            max-height: 62vh;
+            overflow-y: auto;
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .meta-item {
+            background: var(--d);
+            border: 1px solid var(--b);
+            border-radius: 8px;
+            padding: 6px 8px;
+        }
+        .meta-item span { display: block; font-size: 9px; font-weight: 700; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.3px; }
+        .meta-item b { display: block; font-size: 11px; font-weight: 800; margin-top: 1px; }
+
+        .legal-box {
+            background: var(--c);
+            border: 1px solid var(--b);
+            border-left: 3.5px solid var(--a);
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-bottom: 8px;
+        }
+        .legal-box h4 {
+            margin: 0 0 4px 0;
+            font-size: 11.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .legal-box p {
+            margin: 0;
+            font-size: 11px;
+            line-height: 1.45;
+            opacity: 0.92;
+        }
+        .mail-card {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 9px 10px;
+            border-radius: 8px;
+            background: var(--d);
+            border: 1.5px solid var(--b);
+            color: var(--t);
+            text-decoration: none;
+            font-weight: 800;
+            font-size: 11.5px;
+            margin-top: 4px;
+            word-break: break-all;
+        }
+        .copy-right {
+            text-align: center;
+            font-size: 10px;
+            font-weight: 700;
+            opacity: 0.75;
+            margin-top: 8px;
+        }
+        .modal-foot {
+            padding: 8px 14px 12px 14px;
+            border-top: 1px solid var(--b);
+            background: var(--in);
+        }
+        .copy-area {
+            width: 100%;
+            height: 140px;
+            padding: 8px;
+            border-radius: 8px;
+            border: 1.5px solid var(--b);
+            background: var(--c);
+            color: var(--t);
+            font-family: monospace;
+            font-size: 11px;
+            margin-bottom: 10px;
+            resize: none;
+        }
+
+        /* टोस्ट नोटिफिकेशन */
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 62px;
+            transform: translateX(-50%) translateY(18px);
+            background: #0f172a;
+            color: #ffffff;
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            z-index: 3000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s, transform 0.2s;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.38);
+            border: 1.5px solid var(--a);
+            max-width: 90%;
+            text-align: center;
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        /* प्रोफेशनल PDF / प्रिंट स्टाइल */
+        @media print {
+            @page { size: A4 portrait; margin: 12mm; }
+            html, body { background: #ffffff !important; color: #0f172a !important; height: auto !important; overflow: visible !important; }
+            #lockSystem, #passSetup, #app, #confirmModal, #copyModal, #aboutModal, #fbCfgModal, #toast { display: none !important; }
+            #printSheet { display: block !important; width: 100%; color: #0f172a; font-family: 'Segoe UI', system-ui, sans-serif; }
+            .pdf-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #054d44; padding-bottom: 10px; margin-bottom: 12px; }
+            .pdf-brand { display: flex; align-items: center; gap: 10px; }
+            .pdf-logo { width: 46px; height: 46px; border-radius: 8px; border: 1px solid #cbd5e1; }
+            .pdf-meta { text-align: right; font-size: 12px; line-height: 1.45; }
+            .pdf-summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+            .pdf-card { border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 8px 5px; text-align: center; background: #f8fafc; }
+            .pdf-card span { display: block; font-size: 10px; font-weight: 700; color: #475569; }
+            .pdf-card b { display: block; font-size: 14px; margin-top: 3px; color: #0f172a; }
+            .pdf-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+            .pdf-table thead { display: table-header-group; }
+            .pdf-table th { background: #054d44 !important; color: #ffffff !important; padding: 7px 6px; text-align: left; border: 1px solid #054d44; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .pdf-table td { padding: 6px; border: 1px solid #cbd5e1; }
+            .pdf-table tr { page-break-inside: avoid; }
+            .pdf-table tbody tr:nth-child(even) { background: #f8fafc; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .pdf-total-row td { background: #e2e8f0 !important; font-weight: 800; border-top: 2px solid #054d44; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .pdf-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-size: 10px; color: #475569; }
+        }
+    </style>
+</head>
+<body onload="init()">
+
+<!-- 1. लॉक व Firebase लॉगिन स्क्रीन -->
+<div id="lockSystem">
+    <div class="lock-box">
+        <div class="lock-top">
+            <span id="fbStatus" class="fb-pill" onclick="openFbCfgModal()">Offline Mode</span>
+            <select id="lockLang" class="lock-lang" onchange="syncLang(this.value)">
+                <option value="hi">हिन्दी</option>
+                <option value="gu">ગુજરાતી</option>
+                <option value="en">English</option>
+            </select>
+        </div>
+        <img id="icoLockLogo" class="lock-logo" alt="XDS">
+        <h3 id="lockTitle" style="margin:0; font-size:15.5px; font-weight:800;">डिजिटल अटेंडेंस बुक</h3>
+        <div id="lockTagline" style="font-size:9.5px; font-weight:600; opacity:0.8; margin-top:2px;">X डिजिटल सॉल्यूशन • क्रिएटेड बाय पंकज लोहार</div>
+
+        <div class="lock-tabs">
+            <button type="button" id="tabCloudBtn" class="lock-tab active" onclick="switchLockTab('cloud')">
+                <img id="icoTabCloud" class="ico-sm" alt="">
+                <span id="tabCloudTxt">Cloud Login</span>
+            </button>
+            <button type="button" id="tabOffBtn" class="lock-tab" onclick="switchLockTab('offline')">
+                <img id="icoTabOff" class="ico-sm" alt="">
+                <span id="tabOffTxt">Offline Lock</span>
+            </button>
+        </div>
+
+        <!-- Firebase Cloud Login View -->
+        <div id="cloudLoginView">
+            <input type="email" id="fbEmail" class="in-field" style="font-size:13.5px; text-align:left;" placeholder="Email ID">
+            <input type="password" id="fbPass" class="in-field" style="font-size:14px;" placeholder="Password" onkeydown="if(event.key==='Enter') fbLogin()">
+            <div class="btn-row" style="margin-bottom:4px;">
+                <button type="button" class="btn save-btn" style="height:36px;" onclick="fbLogin()" id="fbLoginBtn">Login</button>
+                <button type="button" class="btn share-btn" style="height:36px;" onclick="fbRegister()" id="fbRegBtn">New Account</button>
+            </div>
+            <button type="button" class="forgot-btn" onclick="fbForgot()" id="fbForgotBtn">Forgot Password?</button>
+            <button type="button" class="fb-cfg-btn" onclick="openFbCfgModal()">
+                <img id="icoFbGear" class="ico-sm" alt="">
+                <span id="fbCfgBtnTxt">Firebase Config जोड़ें / बदलें</span>
+            </button>
+        </div>
+
+        <!-- Offline REQ / Password View -->
+        <div id="offlineLoginView" style="display:none;">
+            <div id="activationView">
+                <div id="showReq" class="req-box">REQ-....</div>
+                <button type="button" class="btn share-btn" style="height:36px; margin-bottom:8px;" onclick="sendWA()">
+                    <img id="icoLockWa" class="ico" alt="">
+                    <span id="waBtnTxt">WhatsApp से कोड लें</span>
+                </button>
+            </div>
+
+            <p id="lockLabel" style="font-size:11.5px; font-weight:700; margin:6px 0 2px 0;">पासवर्ड या कोड डालें:</p>
+            <input type="password" id="keyIn" class="in-field" placeholder="****" onkeydown="if(event.key==='Enter') verify()">
+            <button type="button" class="btn save-btn" style="height:36px;" onclick="verify()" id="loginBtn">लॉगिन करें</button>
+        </div>
+
+        <p style="font-size:10px; opacity:0.75; margin:10px 0 0 0; font-weight:700;">पंकज लोहार | 6359190330</p>
+    </div>
+</div>
+
+<!-- 2. नया ऑफलाइन पासवर्ड सेटअप स्क्रीन -->
+<div id="passSetup">
+    <div class="lock-box">
+        <img id="icoSetupLogo" class="lock-logo" alt="XDS">
+        <h3 id="setupTitle" style="margin:4px 0 4px 0; font-size:16px; font-weight:800;">नया पासवर्ड बनाएँ</h3>
+        <p id="setupSub" style="font-size:11px; opacity:0.8; margin:0 0 8px 0;">कम से कम 4 अंक या अक्षर लिखें</p>
+        <input type="password" id="myPass" class="in-field" placeholder="****" onkeydown="if(event.key==='Enter') savePass()">
+        <button type="button" class="btn save-btn" style="height:38px;" onclick="savePass()" id="passBtn">पासवर्ड सेव करें</button>
+    </div>
+</div>
+
+<!-- 3. मुख्य एप्लीकेशन -->
+<div id="app">
+    <div class="header">
+        <div class="brand-row">
+            <img id="icoDiary" class="ico-logo" alt="XDS">
+            <div class="brand-text">
+                <h2 id="appTitle" class="brand-title">डिजिटल अटेंडेंस बुक</h2>
+                <div id="appTagline" class="brand-sub">X डिजिटल सॉल्यूशन • क्रिएटेड बाय पंकज लोहार</div>
+            </div>
+            <span id="syncBadge" class="cloud-badge">Offline</span>
+        </div>
+        <div class="header-bar">
+            <div id="liveDate" class="date-pill"></div>
+            <div class="header-ctrls">
+                <div class="theme-dd">
+                    <button type="button" class="theme-btn" onclick="toggleThemeMenu(event)">
+                        <img id="curThemeImg" class="ico-sm" style="width:12px;height:12px;" alt="">
+                        <span id="curThemeName">हरा</span>
+                        <img id="icoArrow" class="ico-sm" style="width:8px;height:8px;" alt="">
+                    </button>
+                    <div class="theme-menu" id="themeMenu"></div>
+                </div>
+                <select id="appLang" onchange="syncLang(this.value)">
+                    <option value="hi">हिन्दी</option>
+                    <option value="gu">ગુજરાતી</option>
+                    <option value="en">English</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="year-bar">
+        <div class="year-lbl-wrap">
+            <img id="icoCal" class="ico-sm" alt="">
+            <span id="lblYear">ब्यौरा:</span>
+        </div>
+        <div class="filter-group">
+            <select id="monthFilter" onchange="onMonthChange(this.value)"></select>
+            <select id="yearFilter" onchange="onYearChange(this.value)">
+                <option value="2026">2026</option>
+                <option value="2027">2027</option>
+                <option value="2028">2028</option>
+                <option value="2029">2029</option>
+                <option value="2030">2030</option>
+                <option value="all" id="optAllYears">सभी साल</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="dash">
+        <div class="stat" style="background:linear-gradient(145deg,#2563eb,#1e3a8a);"><span class="stat-lbl"><img id="icoEarn" class="ico-sm" alt=""><span id="lblEarn">लेना</span></span> <b id="te">₹0</b></div>
+        <div class="stat" style="background:linear-gradient(145deg,#dc2626,#991b1b);"><span class="stat-lbl"><img id="icoPaid" class="ico-sm" alt=""><span id="lblPaid">ऊपाड</span></span> <b id="tu">₹0</b></div>
+        <div class="stat" style="background:linear-gradient(145deg,#059669,#065f46);"><span class="stat-lbl"><img id="icoBal" class="ico-sm" alt=""><span id="lblBal">बाकी</span></span> <b id="tb">₹0</b></div>
+        <div class="stat" style="background:linear-gradient(145deg,#d97706,#b45309);"><span class="stat-lbl"><img id="icoPetrol" class="ico-sm" alt=""><span id="lblPetrol">किराया</span></span> <b id="tk">₹0</b></div>
+        <div class="stat" style="background:linear-gradient(145deg,#7c3aed,#5b21b6);"><span class="stat-lbl"><img id="icoAtt" class="ico-sm" alt=""><span id="lblAtt">हाजिरी</span></span> <b id="ta">0 दिन</b></div>
+    </div>
+
+    <div class="form">
+        <div class="date-row">
+            <select id="edD" class="in" onchange="syncDateVal()"></select>
+            <select id="edM" class="in" onchange="fixDayMax(); syncDateVal()"></select>
+            <select id="edY" class="in" onchange="fixDayMax(); syncDateVal()">
+                <option value="2026">2026</option>
+                <option value="2027">2027</option>
+                <option value="2028">2028</option>
+                <option value="2029">2029</option>
+                <option value="2030">2030</option>
+            </select>
+        </div>
+        <input type="hidden" id="ed">
+
+        <div class="row-2">
+            <input type="text" id="en" class="in" placeholder="नाम लिखें">
+            <input type="text" id="es" class="in" placeholder="साइट / जगह">
+        </div>
+        <div class="row-2">
+            <select id="ec" class="in" onchange="saveProfileCloud(); lsSet(SAVED_CAT_KEY, this.selectedIndex)"></select>
+            <input type="number" id="er" class="in" placeholder="रेट (₹)" min="0">
+        </div>
+        <div class="row-3">
+            <select id="ea" class="in"></select>
+            <input type="number" id="eb" class="in" placeholder="किराया/पेट्रोल (+)" min="0">
+            <input type="number" id="eu" class="in" placeholder="ऊपाड (-)" min="0">
+        </div>
+        <div class="btn-row">
+            <button type="button" class="btn save-btn" onclick="save()" id="saveBtn"><img id="icoSave" class="ico" alt=""><span id="saveBtnTxt">हिसाब सेव करें</span></button>
+            <button type="button" class="btn share-btn" onclick="shareWA()" id="shareBtn"><img id="icoWa" class="ico" alt=""><span id="shareBtnTxt">WhatsApp भेजें</span></button>
+        </div>
+    </div>
+
+    <div class="table-area">
+        <table>
+            <thead><tr id="tableHead"><th>तारीख</th><th>साइट</th><th>हाजिरी</th><th>किराया</th><th>लेना</th><th>ऊपाड</th><th>हटाएं</th></tr></thead>
+            <tbody id="rows"></tbody>
+        </table>
+    </div>
+
+    <!-- 4 बटन एक लाइन में: Copy Excel + Save PDF + बैकअप सेव + बैकअप लोड -->
+    <div class="backup-bar">
+        <button type="button" class="bk-btn bk-excel" onclick="copyToExcel()">
+            <img id="icoExcel" class="ico-sm" alt="">
+            <span id="excelBtnTxt">Copy Excel</span>
+        </button>
+        <button type="button" class="bk-btn bk-pdf" onclick="saveAsPDF()">
+            <img id="icoPdf" class="ico-sm" alt="">
+            <span id="pdfBtnTxt">Save PDF</span>
+        </button>
+        <button type="button" class="bk-btn" onclick="exportData()">
+            <img id="icoDown" class="ico-sm" alt="">
+            <span id="bkSaveTxt">बैकअप सेव</span>
+        </button>
+        <button type="button" class="bk-btn" onclick="document.getElementById('bkFile').click()">
+            <img id="icoUp" class="ico-sm" alt="">
+            <span id="bkLoadTxt">बैकअप लोड</span>
+        </button>
+        <input type="file" id="bkFile" accept=".json" style="display:none;" onchange="importData(event)">
+    </div>
+
+    <!-- बीच में सिर्फ़ About शब्द (बिना कंटेनर/बॉक्स के, हमेशा इंग्लिश में) -->
+    <div class="about-plain-wrap">
+        <button type="button" class="about-word-btn" onclick="openAbout()">About</button>
+        <a href="mailto:x.digital.solution.official@gmail.com" class="contact-plain-mail">x.digital.solution.official@gmail.com</a>
+    </div>
+
+    <!-- सबसे नीचे Exit बटन -->
+    <div class="exit-bottom-wrap">
+        <button type="button" class="btn exit-bottom-btn" onclick="askExit()" id="exitBtn">
+            <img id="icoExit" class="ico" alt="">
+            <span id="exitBtnTxt">बाहर निकलें (Exit)</span>
+        </button>
+    </div>
+</div>
+
+<!-- Firebase Config सेटअप मोडल (ऐप के अंदर से ही पेस्ट करने के लिए) -->
+<div id="fbCfgModal" class="modal-bg" onclick="if(event.target===this) closeFbCfgModal()">
+    <div class="modal-card" style="max-width:375px; padding:14px;">
+        <h4 id="fbCfgTitle" style="margin:0 0 6px 0; font-size:14.5px; font-weight:800;">Firebase कनेक्ट करें</h4>
+        <p id="fbCfgHint" style="margin:0 0 8px 0; font-size:11px; line-height:1.4; opacity:0.88;">Firebase Console (Project Settings) से अपना firebaseConfig यहाँ Paste करें:</p>
+        <textarea id="fbCfgInput" class="copy-area" style="height:130px; margin-bottom:8px;" placeholder='const firebaseConfig = {
+  apiKey: "AIza...",
+  authDomain: "...",
+  projectId: "...",
+  appId: "..."
+};'></textarea>
+        <div class="btn-row" style="margin-bottom:6px;">
+            <button type="button" class="btn save-btn" onclick="saveFbCfgFromUI()" id="fbCfgSaveBtn">कनेक्ट व सेव करें</button>
+            <button type="button" class="btn" style="background:#dc2626; color:#fff;" onclick="clearFbCfgFromUI()" id="fbCfgClearBtn">हटाएं</button>
+        </div>
+        <button type="button" class="btn" style="background:var(--d); color:var(--t); border:1px solid var(--b);" onclick="closeFbCfgModal()" id="fbCfgCloseBtn">बंद करें</button>
+    </div>
+</div>
+
+<!-- कस्टम कन्फर्म पॉपअप -->
+<div id="confirmModal" class="modal-bg" onclick="if(event.target===this) closeConfirmModal()">
+    <div class="modal-card" style="max-width:310px; padding:16px; text-align:center;">
+        <img id="icoConfirmDel" style="width:36px; height:36px; margin-bottom:8px; object-fit:contain;" alt="">
+        <h4 id="confirmMsg" style="margin:0 0 6px 0; font-size:14px; font-weight:800;">क्या आप यह हिसाब हटाना चाहते हैं?</h4>
+        <div id="confirmInfo" style="font-size:11.5px; opacity:0.8; margin-bottom:14px; font-weight:600;"></div>
+        <div class="btn-row" style="margin:0;">
+            <button type="button" class="btn" style="background:var(--d); color:var(--t); border:1px solid var(--b);" onclick="closeConfirmModal()" id="confirmNoBtn">नहीं</button>
+            <button type="button" class="btn" style="background:#dc2626; color:#ffffff;" onclick="handleConfirmYes()" id="confirmYesBtn">हाँ, हटाएं</button>
+        </div>
+    </div>
+</div>
+
+<!-- मैनुअल Copy टू Excel फॉल बैक पॉपअप -->
+<div id="copyModal" class="modal-bg" onclick="if(event.target===this) closeCopyModal()">
+    <div class="modal-card" style="max-width:360px; padding:14px;">
+        <h4 id="copyModalTitle" style="margin:0 0 6px 0; font-size:14px; font-weight:800;">Copy Excel</h4>
+        <p id="copyModalHint" style="margin:0 0 8px 0; font-size:11px; opacity:0.85;">नीचे से कॉपी करके Excel या Google Sheets में Paste करें:</p>
+        <textarea id="copyPreview" class="copy-area" readonly></textarea>
+        <div class="btn-row" style="margin:0;">
+            <button type="button" class="btn" style="background:var(--d); color:var(--t); border:1px solid var(--b);" onclick="closeCopyModal()" id="copyCloseBtn">बंद करें</button>
+            <button type="button" class="btn save-btn" onclick="manualCopyBtn()" id="copySelBtn">Select &amp; Copy</button>
+        </div>
+    </div>
+</div>
+
+<!-- प्रोफेशनल इंग्लिश About & Legal मोडल -->
+<div id="aboutModal" class="modal-bg" onclick="if(event.target===this) closeAbout()">
+    <div class="modal-card">
+        <div class="modal-banner">
+            <img id="icoModalLogo" class="ico-logo" style="width:44px;height:44px;" alt="XDS">
+            <div style="min-width:0; flex:1;">
+                <div style="font-size:15px; font-weight:800; line-height:1.2;">Digital Attendance Book</div>
+                <div style="font-size:10.5px; color:rgba(255,255,255,0.88); font-weight:600; margin-top:2px;">X Digital Solution • Created by Pankaj Lohar</div>
+                <span class="modal-badge">Version 2.0 • Cloud &amp; Offline Edition</span>
+            </div>
+        </div>
+
+        <div class="modal-body">
+            <div class="meta-grid">
+                <div class="meta-item">
+                    <span>Developer</span>
+                    <b>X Digital Solution</b>
+                </div>
+                <div class="meta-item">
+                    <span>Created By</span>
+                    <b>Pankaj Lohar</b>
+                </div>
+                <div class="meta-item">
+                    <span>Record Range</span>
+                    <b>Jan 2026 – Dec 2030</b>
+                </div>
+                <div class="meta-item">
+                    <span>Data Architecture</span>
+                    <b>Firebase Cloud + Local</b>
+                </div>
+            </div>
+
+            <div class="legal-box">
+                <h4>About Application</h4>
+                <p>Digital Attendance Book is a lightweight, professional daily ledger and workforce attendance utility engineered by <strong>X Digital Solution</strong>. It is designed to help contractors, technicians, and skilled workers accurately track daily attendance, work sites, wages, travel/petrol allowances, advance payments, and multi-year financial summaries (2026–2030) with cloud synchronization, Excel export, PDF printing, and instant WhatsApp reporting.</p>
+            </div>
+
+            <div class="legal-box">
+                <h4>Privacy Policy &amp; Data Security</h4>
+                <p>We strictly respect user privacy. When Cloud Login is enabled, your account credentials and records are securely authenticated and stored in your private Google Firebase Firestore user space, inaccessible to other users. In Offline Mode, records remain locally inside your device browser. Users retain full ownership of their records and can export backups anytime.</p>
+            </div>
+
+            <div class="legal-box">
+                <h4>Terms of Use &amp; Legal Disclaimer</h4>
+                <p>This software is provided "as is" for personal and business record-keeping assistance. All calculations, wages, and entries depend entirely on user input. X Digital Solution and its creator (Pankaj Lohar) shall not be held liable for any data loss caused by clearing browser data, device reset, accidental deletion, or network outages, nor for any financial disputes arising from user-entered records.</p>
+            </div>
+
+            <div class="legal-box" style="margin-bottom:4px;">
+                <h4>Official Support &amp; Contact</h4>
+                <p>For business inquiries, technical support, feedback, or legal correspondence, please contact us via official email:</p>
+                <a href="mailto:x.digital.solution.official@gmail.com" class="mail-card">
+                    <img id="icoModalMail" class="ico" alt="">
+                    <span>x.digital.solution.official@gmail.com</span>
+                </a>
+            </div>
+
+            <div class="copy-right">&copy; 2026 X Digital Solution. All Rights Reserved.</div>
+        </div>
+
+        <div class="modal-foot">
+            <button type="button" class="btn save-btn" onclick="closeAbout()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- प्रिंट / PDF शीट -->
+<div id="printSheet"></div>
+
+<!-- टोस्ट मैसेज -->
+<div id="toast" class="toast"></div>
+
+<script>
+    // वैकल्पिक: चाहें तो यहाँ सीधे भरें, या ऐप के अंदर "Firebase Config जोड़ें" बटन से Paste करें
+    const firebaseConfig = {
+        apiKey: "YOUR_API_KEY",
+        authDomain: "YOUR_PROJECT.firebaseapp.com",
+        projectId: "YOUR_PROJECT_ID",
+        storageBucket: "YOUR_PROJECT.firebasestorage.app",
+        messagingSenderId: "YOUR_SENDER_ID",
+        appId: "YOUR_APP_ID"
+    };
+
+    const MASTER = "6359190330p";
+    const PASS_KEY = 'p_diary_pass_v4';
+    const REQ_KEY = 'p_diary_req_v4';
+    const DATA_KEY = 'p_diary_data_v4';
+    const LAST_UID_KEY = 'p_diary_last_uid';
+    const FB_CFG_KEY = 'p_diary_fb_config_v1';
+
+    const SAVED_NAME_KEY = 'p_diary_saved_name';
+    const SAVED_SITE_KEY = 'p_diary_saved_site';
+    const SAVED_RATE_KEY = 'p_diary_saved_rate';
+    const SAVED_CAT_KEY = 'p_diary_saved_cat';
+    const THEME_KEY = 'p_diary_theme_v4';
+    const LANG_KEY = 'p_diary_lang_v4';
+    const YEAR_KEY = 'p_diary_year_v4';
+    const MONTH_KEY = 'p_diary_month_v4';
+
+    let currentReq = 0;
+    let pendingDelId = null;
+    let confirmMode = null;
+    let toastTimer = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let currentUser = null;
+    let unsubEntries = null;
+    const MEM_STORE = {};
+    const PNG_ICONS = { themes: {} };
+
+    function lsGet(k) {
+        try { return localStorage.getItem(k); } catch(e) { return (k in MEM_STORE) ? MEM_STORE[k] : null; }
+    }
+    function lsSet(k, v) {
+        MEM_STORE[k] = String(v);
+        try { localStorage.setItem(k, String(v)); } catch(e) {}
+    }
+    function lsDel(k) {
+        delete MEM_STORE[k];
+        try { localStorage.removeItem(k); } catch(e) {}
+    }
+
+    function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.innerText = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function openUrl(url) {
+        const w = window.open(url, '_blank');
+        if(!w) window.location.href = url;
+    }
+
+    const ThemePalettes = {
+        "#054d44": { p:"#054d44", a:"#10b981", bg:"#bbf7d0", c:"#dcfce7", inBg:"#f0fdf4", d:"#bbf7d0", b:"#86efac", t:"#064e3b", ec:"#15803d", pc:"#b91c1c", dark:false },
+        "#1e3a8a": { p:"#1e3a8a", a:"#3b82f6", bg:"#bfdbfe", c:"#dbeafe", inBg:"#eff6ff", d:"#bfdbfe", b:"#93c5fd", t:"#1e3a8a", ec:"#15803d", pc:"#b91c1c", dark:false },
+        "#5b21b6": { p:"#5b21b6", a:"#8b5cf6", bg:"#ddd6fe", c:"#ede9fe", inBg:"#f5f3ff", d:"#ddd6fe", b:"#c4b5fd", t:"#4c1d95", ec:"#15803d", pc:"#b91c1c", dark:false },
+        "#334155": { p:"#334155", a:"#64748b", bg:"#cbd5e1", c:"#e2e8f0", inBg:"#f1f5f9", d:"#cbd5e1", b:"#94a3b8", t:"#0f172a", ec:"#15803d", pc:"#b91c1c", dark:false },
+        "#451a03": { p:"#451a03", a:"#d97706", bg:"#fde68a", c:"#fef3c7", inBg:"#fffbeb", d:"#fde68a", b:"#fcd34d", t:"#451a03", ec:"#15803d", pc:"#b91c1c", dark:false },
+        "#7c2d12": { p:"#7c2d12", a:"#ef4444", bg:"#fecaca", c:"#fee2e2", inBg:"#fef2f2", d:"#fecaca", b:"#fca5a5", t:"#7f1d1d", ec:"#15803d", pc:"#b91c1c", dark:false },
+        "#c2410c": { p:"#c2410c", a:"#f97316", bg:"#fed7aa", c:"#ffedd5", inBg:"#fff7ed", d:"#fed7aa", b:"#fdba74", t:"#7c2d12", ec:"#15803d", pc:"#b91c1c", dark:false },
+        "#0f172a": { p:"#0f172a", a:"#22c55e", bg:"#020617", c:"#1e293b", inBg:"#334155", d:"#0f172a", b:"#475569", t:"#f8fafc", ec:"#4ade80", pc:"#f87171", dark:true }
+    };
+
+    const LangData = {
+        hi: {
+            title: "डिजिटल अटेंडेंस बुक", tagline: "X डिजिटल सॉल्यूशन • क्रिएटेड बाय पंकज लोहार",
+            tabCloud: "Cloud Login", tabOff: "Offline Lock", fbEmailPh: "Email ID डालें", fbPassPh: "Password (कम से कम 6 अक्षर)", fbLogin: "लॉगिन करें", fbReg: "नया अकाउंट", fbForgot: "पासवर्ड भूल गए?",
+            fbReady: "Firebase Ready", fbNotReady: "Offline / Config जोड़ें", fbSyncOn: "Cloud Sync", fbSyncOff: "Offline",
+            fbCfgBtn: "Firebase Config जोड़ें / बदलें", fbCfgTitle: "Firebase कनेक्ट करें", fbCfgHint: "Firebase Console (Project Settings) से अपना firebaseConfig यहाँ Paste करें:", fbCfgSave: "कनेक्ट व सेव करें", fbCfgClear: "हटाएं", fbCfgSaved: "Firebase सफलतापूर्वक कनेक्ट हो गया!", fbCfgInvalid: "सही firebaseConfig डालें (apiKey और projectId ज़रूरी है)", fbCfgCleared: "Firebase Config हटा दिया गया!", fbNeedNet: "Firebase लोड नहीं हुआ — इंटरनेट चालू करके रीलोड करें!",
+            fbNeedConfig: "पहले 'Firebase Config जोड़ें' दबाकर Config डालें या Offline Lock चुनें!", fbFillBoth: "कृपया Email और Password दोनों डालें!", fbNeedEmail: "कृपया पहले ऊपर अपना Email लिखें!", fbResetSent: "पासवर्ड रीसेट लिंक आपके Email पर भेज दिया गया है!", fbRegDone: "नया Cloud अकाउंट बन गया!", fbErrPrefix: "त्रुटि: ",
+            lockLbl: "पासवर्ड या कोड डालें:", login: "लॉगिन करें", wa: "WhatsApp से कोड लें", setup: "नया पासवर्ड बनाएँ", setupSub: "कम से कम 4 अंक या अक्षर लिखें", passSave: "पासवर्ड सेव करें", passErr: "कम से कम 4 अंकों का पासवर्ड डालें!", loginErr: "गलत पासवर्ड या कोड!",
+            exitBtn: "बाहर निकलें (Exit)", exitQ: "क्या आप एप्लीकेशन से बाहर जाना चाहते हैं?", exitSub: "आपका सारा हिसाब सुरक्षित सेव है।", exitYes: "हाँ, बाहर जाएं", exited: "एप्लीकेशन से बाहर आ गए!",
+            excelBtn: "Copy Excel", pdfBtn: "Save PDF", pdfToast: "प्रिंट स्क्रीन में 'Save as PDF' चुनकर सेव करें", pdfErr: "PDF सेव करने के लिए इसे Chrome ब्राउज़र में खोलें", excelCopied: "Excel के लिए कॉपी हो गया! अब Excel में Paste करें", totalRow: "कुल टोटल", copyHint: "नीचे से कॉपी करके Excel या Google Sheets में Paste करें:", closeWord: "बंद करें",
+            yearLbl: "ब्यौरा:", allYears: "सभी साल", allMonths: "सभी महीने", months: ["जनवरी","फरवरी","मार्च","अप्रैल","मई","जून","जुलाई","अगस्त","सितंबर","अक्टूबर","नवंबर","दिसंबर"], attLbl: "हाजिरी", dayUnit: "दिन", noData: "इस महीने/साल का कोई हिसाब नहीं है", earn: "लेना", paid: "ऊपाड", bal: "बाकी", petrolLbl: "किराया", petrolWa: "किराया / पेट्रोल", nameLbl: "नाम", name: "नाम लिखें", siteLbl: "साइट / जगह", sitePh: "साइट / जगह", rate: "रेट (₹)", extra: "किराया/पेट्रोल (+)", upad: "ऊपाड (-)", save: "हिसाब सेव करें", share: "WhatsApp भेजें", head: ["तारीख", "साइट", "हाजिरी", "किराया", "लेना", "ऊपाड", "हटाएं"], cats: ["कारपेंटर","कड़िया","टाइल्स","पॉलिश","पीओपी","हेल्पर"], atts: ["1 दिन","1.5 दिन","2 दिन","0.5 दिन","छुट्टी","अमावस"], delQ: "क्या आप यह हिसाब हटाना चाहते हैं?", noBtn: "नहीं", yesBtn: "हाँ, हटाएं", deleted: "हिसाब हटा दिया गया!", success: "हिसाब सेव हो गया!", nameErr: "कृपया नाम लिखें!", bkSave: "बैकअप सेव", bkLoad: "बैकअप लोड", bkDone: "बैकअप सफलतापूर्वक वापस आ गया!", bkErr: "सही बैकअप फ़ाइल चुनें!",
+            themes: [["#054d44","हरा"],["#1e3a8a","ब्लू"],["#5b21b6","जामुनी"],["#334155","ग्रे"],["#451a03","ब्राउन"],["#7c2d12","मैरून"],["#c2410c","संतरी"],["#0f172a","डार्क"]]
+        },
+        gu: {
+            title: "ડિજિટલ અટેન્ડન્સ બુક", tagline: "X ડિજિટલ સોલ્યુશન • ક્રિએટેડ બાય પंकज લોહાર",
+            tabCloud: "Cloud Login", tabOff: "Offline Lock", fbEmailPh: "Email ID લખો", fbPassPh: "Password (ઓછામાં ઓછા 6 અક્ષર)", fbLogin: "લોગિન કરો", fbReg: "નવું એકાઉન્ટ", fbForgot: "પાસવર્ડ ભૂલી ગયા?",
+            fbReady: "Firebase Ready", fbNotReady: "Offline / Config ઉમેરો", fbSyncOn: "Cloud Sync", fbSyncOff: "Offline",
+            fbCfgBtn: "Firebase Config ઉમેરો / બદલો", fbCfgTitle: "Firebase કનેક્ટ કરો", fbCfgHint: "Firebase Console (Project Settings) માંથી તમારો firebaseConfig અહીં Paste કરો:", fbCfgSave: "કનેક્ટ અને સેવ કરો", fbCfgClear: "દૂર કરો", fbCfgSaved: "Firebase સફળતાપૂર્વક કનેક્ટ થઈ ગયું!", fbCfgInvalid: "સાચો firebaseConfig નાખો (apiKey અને projectId જરૂરી છે)", fbCfgCleared: "Firebase Config દૂર કરવામાં આવ્યું!", fbNeedNet: "Firebase લોડ થયું નથી — ઇન્ટરનેટ ચાલુ કરીને રીલોડ કરો!",
+            fbNeedConfig: "પહેલા 'Firebase Config ઉમેરો' પર ક્લિક કરીને Config નાખો અથવા Offline Lock વાપરો!", fbFillBoth: "કૃપા કરીને Email અને Password બંને લખો!", fbNeedEmail: "કૃપા કરીને પહેલા Email લખો!", fbResetSent: "પાસવર્ડ રીસેટ લિંક તમારા Email પર મોકલી છે!", fbRegDone: "નવું Cloud એકાઉન્ટ બની ગયું!", fbErrPrefix: "ભૂલ: ",
+            lockLbl: "પાસવર્ડ અથવા કોડ લખો:", login: "લોગિન કરો", wa: "WhatsApp થી કોડ લો", setup: "નવો પાસવર્ડ બનાવો", setupSub: "ઓછામાં ઓછા 4 અંક કે અક્ષર લખો", passSave: "પાસવર્ડ સેવ કરો", passErr: "ઓછામાં ઓછા 4 અંકનો પાસવર્ડ નાખો!", loginErr: "ખોટો પાસવર્ડ અથવા કોડ!",
+            exitBtn: "બહાર નીકળો (Exit)", exitQ: "શું તમે એપ્લિકેશનમાંથી બહાર જવા માંગો છો?", exitSub: "તમારો બધો હિસાબ સુરક્ષિત સેવ છે.", exitYes: "હા, બહાર જાઓ", exited: "એપ્લિકેશનમાંથી બહાર આવી ગયા!",
+            excelBtn: "Copy Excel", pdfBtn: "Save PDF", pdfToast: "પ્રિન્ટ સ્ક્રીનમાં 'Save as PDF' પસંદ કરીને સેવ કરો", pdfErr: "PDF સેવ કરવા માટે Chrome બ્રાઉઝરમાં ખોલો", excelCopied: "Excel માટે કોપી થઈ ગયું! હવે Excel માં Paste કરો", totalRow: "કુલ ટોટલ", copyHint: "નીચેથી કોપી કરીને Excel કે Google Sheets માં Paste કરો:", closeWord: "બંધ કરો",
+            yearLbl: "હિસાબ:", allYears: "બધા વર્ષ", allMonths: "બધા મહિના", months: ["જાન્યુઆરી","ફેબ્રુઆરી","માર્ચ","એપ્રિલ","મે","જૂન","જુલાઈ","ઓગસ્ટ","સપ્ટેમ્બર","ઓક્ટોબર","નવેમ્બર","ડિસેમ્બર"], attLbl: "હાજરી", dayUnit: "દિવસ", noData: "આ મહિના/વર્ષનો કોઈ હિસાબ નથી", earn: "લેવાના", paid: "ઉપાડ", bal: "બાકી", petrolLbl: "કિરાયું", petrolWa: "ભાડું / પેટ્રોલ", nameLbl: "નામ", name: "નામ લખો", siteLbl: "સાઇટ / જગ્યા", sitePh: "સાઇટ / જગ્યા", rate: "ભાવ (₹)", extra: "ભાડું/પેટ્રોલ (+)", upad: "ઉપાડ (-)", save: "હિસાબ સેવ કરો", share: "WhatsApp મોકલો", head: ["તારીખ", "સાઇટ", "હાજરી", "કિરાયું", "લેવાના", "ઉપાડ", "કાઢો"], cats: ["સુથાર","કડિયા","ટાઇલ્સ","પોલિશ","પીઓપી","મજૂર"], atts: ["૧ દિવસ","૧.૫ દિવસ","૨ દિવસ","૦.૫ દિવસ","રજા","અમાસ"], delQ: "શું તમે આ હિસાબ કાઢવા માંગો છો?", noBtn: "ના", yesBtn: "હા, કાઢો", deleted: "હિસાબ કાઢી નાખ્યો!", success: "હિસાબ સેવ થઈ ગયું!", nameErr: "કૃપા કરીને નામ લખો!", bkSave: "બેકઅપ સેવ", bkLoad: "બેકઅપ લોડ", bkDone: "બેકઅપ સફળતાપૂર્વક આવી ગયું!", bkErr: "સાચી બેકઅપ ફાઇલ પસંદ કરો!",
+            themes: [["#054d44","લીલો"],["#1e3a8a","બ્લુ"],["#5b21b6","જામુની"],["#334155","ગ્રે"],["#451a03","બ્રાઉન"],["#7c2d12","મરૂન"],["#c2410c","નારંગી"],["#0f172a","ડાર્ક"]]
+        },
+        en: {
+            title: "Digital Attendance Book", tagline: "X Digital Solution • Created by Pankaj Lohar",
+            tabCloud: "Cloud Login", tabOff: "Offline Lock", fbEmailPh: "Enter Email ID", fbPassPh: "Password (Min 6 chars)", fbLogin: "Login", fbReg: "New Account", fbForgot: "Forgot Password?",
+            fbReady: "Firebase Ready", fbNotReady: "Offline / Add Config", fbSyncOn: "Cloud Sync", fbSyncOff: "Offline",
+            fbCfgBtn: "Add / Edit Firebase Config", fbCfgTitle: "Connect Firebase", fbCfgHint: "Paste your firebaseConfig from Firebase Console (Project Settings) below:", fbCfgSave: "Connect & Save", fbCfgClear: "Reset", fbCfgSaved: "Firebase connected successfully!", fbCfgInvalid: "Invalid config! apiKey and projectId are required.", fbCfgCleared: "Firebase Config cleared!", fbNeedNet: "Firebase SDK not loaded — connect internet & reload!",
+            fbNeedConfig: "Tap 'Add / Edit Firebase Config' first or use Offline Lock!", fbFillBoth: "Please enter both Email and Password!", fbNeedEmail: "Please enter your Email first!", fbResetSent: "Password reset link sent to your Email!", fbRegDone: "Cloud account created!", fbErrPrefix: "Error: ",
+            lockLbl: "Enter Password or Code:", login: "Login Now", wa: "Get Code on WhatsApp", setup: "Create New Password", setupSub: "Enter minimum 4 digits or characters", passSave: "Save Password", passErr: "Minimum 4 characters required!", loginErr: "Wrong Password or Code!",
+            exitBtn: "Exit Application", exitQ: "Do you want to exit the application?", exitSub: "All your records are safely saved.", exitYes: "Yes, Exit", exited: "Exited application!",
+            excelBtn: "Copy Excel", pdfBtn: "Save PDF", pdfToast: "Choose 'Save as PDF' in the Print dialog", pdfErr: "Open in Chrome browser to Save PDF", excelCopied: "Copied for Excel! Paste in Excel / Sheets", totalRow: "Grand Total", copyHint: "Copy below and Paste into Excel or Google Sheets:", closeWord: "Close",
+            yearLbl: "Report:", allYears: "All Years", allMonths: "All Months", months: ["January","February","March","April","May","June","July","August","September","October","November","December"], attLbl: "Duty", dayUnit: "Days", noData: "No entries for this period", earn: "Earn", paid: "Paid", bal: "Bal", petrolLbl: "Rent", petrolWa: "Rent / Petrol", nameLbl: "Name", name: "Enter Name", siteLbl: "Site / Place", sitePh: "Site / Place", rate: "Rate (₹)", extra: "Rent/Petrol (+)", upad: "Paid (-)", save: "Save Entry", share: "WhatsApp", head: ["Date", "Site", "Duty", "Rent", "Earn", "Paid", "Del"], cats: ["Carpenter","Mason","Tiles","Polish","P.O.P","Helper"], atts: ["1 Day","1.5 Day","2 Day","0.5 Day","Holiday","Amavas"], delQ: "Delete this entry?", noBtn: "No", yesBtn: "Yes, Delete", deleted: "Entry deleted!", success: "Entry saved!", nameErr: "Please enter Name!", bkSave: "Backup", bkLoad: "Restore", bkDone: "Backup restored successfully!", bkErr: "Please choose a valid backup file!",
+            themes: [["#054d44","Green"],["#1e3a8a","Blue"],["#5b21b6","Purple"],["#334155","Grey"],["#451a03","Brown"],["#7c2d12","Maroon"],["#c2410c","Orange"],["#0f172a","Dark"]]
+        }
+    };
+    LangData.gu.tagline = "X ડિજિટલ સોલ્યુશન • ક્રિએટેડ બાય પંકજ લોહાર";
+
+    function isFbConfiguredObj(cfg) {
+        return cfg && cfg.apiKey && cfg.apiKey !== "YOUR_API_KEY" && cfg.projectId && cfg.projectId !== "YOUR_PROJECT_ID";
+    }
+
+    function getActiveFbConfig() {
+        try {
+            const saved = JSON.parse(lsGet(FB_CFG_KEY) || "null");
+            if(isFbConfiguredObj(saved)) return saved;
+        } catch(e) {}
+        if(isFbConfiguredObj(firebaseConfig)) return firebaseConfig;
+        return null;
+    }
+
+    function extractKey(txt, key) {
+        const re = new RegExp(`["']?${key}["']?\\s*[:=]\\s*["']?([^"'\\s,}]+)["']?`, 'i');
+        const m = txt.match(re);
+        return m ? m[1].trim() : '';
+    }
+
+    function parseFirebaseConfig(raw) {
+        const apiKey = extractKey(raw, 'apiKey');
+        const projectId = extractKey(raw, 'projectId');
+        if(!apiKey || !projectId || apiKey === 'YOUR_API_KEY' || projectId === 'YOUR_PROJECT_ID') return null;
+        const authDomain = extractKey(raw, 'authDomain') || `${projectId}.firebaseapp.com`;
+        const storageBucket = extractKey(raw, 'storageBucket') || `${projectId}.firebasestorage.app`;
+        const messagingSenderId = extractKey(raw, 'messagingSenderId');
+        const appId = extractKey(raw, 'appId');
+        const cfg = { apiKey, authDomain, projectId, storageBucket };
+        if(messagingSenderId) cfg.messagingSenderId = messagingSenderId;
+        if(appId) cfg.appId = appId;
+        return cfg;
+    }
+
+    function openFbCfgModal() {
+        const cur = getActiveFbConfig();
+        document.getElementById('fbCfgInput').value = cur ? JSON.stringify(cur, null, 2) : '';
+        document.getElementById('fbCfgModal').classList.add('open');
+    }
+
+    function closeFbCfgModal() {
+        document.getElementById('fbCfgModal').classList.remove('open');
+    }
+
+    async function saveFbCfgFromUI() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        const raw = document.getElementById('fbCfgInput').value.trim();
+        const cfg = parseFirebaseConfig(raw);
+        if(!cfg) {
+            showToast(d.fbCfgInvalid);
+            return;
+        }
+        if(typeof firebase === 'undefined') {
+            lsSet(FB_CFG_KEY, JSON.stringify(cfg));
+            closeFbCfgModal();
+            showToast(d.fbNeedNet);
+            return;
+        }
+        if(unsubEntries) { unsubEntries(); unsubEntries = null; }
+        if(fbAuth && fbAuth.currentUser) {
+            try { await fbAuth.signOut(); } catch(e) {}
+        }
+        if(firebase.apps && firebase.apps.length) {
+            try { await Promise.all(firebase.apps.map(a => a.delete())); } catch(e) {}
+        }
+        fbAuth = null;
+        fbDb = null;
+        currentUser = null;
+        lsSet(FB_CFG_KEY, JSON.stringify(cfg));
+        closeFbCfgModal();
+        initFirebase();
+        showToast(d.fbCfgSaved);
+    }
+
+    async function clearFbCfgFromUI() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        lsDel(FB_CFG_KEY);
+        if(unsubEntries) { unsubEntries(); unsubEntries = null; }
+        if(fbAuth && fbAuth.currentUser) {
+            try { await fbAuth.signOut(); } catch(e) {}
+        }
+        if(typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) {
+            try { await Promise.all(firebase.apps.map(a => a.delete())); } catch(e) {}
+        }
+        fbAuth = null;
+        fbDb = null;
+        currentUser = null;
+        document.getElementById('fbCfgInput').value = '';
+        closeFbCfgModal();
+        initFirebase();
+        showToast(d.fbCfgCleared);
+    }
+
+    function safeGetData() {
+        try {
+            const raw = JSON.parse(lsGet(DATA_KEY) || "[]");
+            return Array.isArray(raw) ? raw : [];
+        } catch(e) {
+            return [];
+        }
+    }
+
+    function normalizeStoredData() {
+        const raw = safeGetData();
+        let changed = false;
+        const fixed = raw.map((r, idx) => {
+            if(!r || typeof r !== 'object') { changed = true; return null; }
+            if(r.id === undefined || r.id === null || r.id === '') {
+                changed = true;
+                return { ...r, id: Date.now() + "_" + idx };
+            }
+            return r;
+        }).filter(Boolean);
+        if(changed) lsSet(DATA_KEY, JSON.stringify(fixed));
+    }
+
+    function todayStr() {
+        const dt = new Date();
+        const yy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        return `${yy}-${mm}-${dd}`;
+    }
+
+    function clampDateRange(dateStr) {
+        let s = dateStr || todayStr();
+        if(s < "2026-01-01") s = "2026-01-01";
+        if(s > "2030-12-31") s = "2030-12-31";
+        return s;
+    }
+
+    function nextDayStr(dateStr) {
+        if(!dateStr) return todayStr();
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + 1);
+        const yy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        return `${yy}-${mm}-${dd}`;
+    }
+
+    function fixDayMax(preferredDay) {
+        const y = Number(document.getElementById('edY').value) || 2026;
+        const m = Number(document.getElementById('edM').value) || 1;
+        const maxDays = new Date(y, m, 0).getDate();
+        const edD = document.getElementById('edD');
+        const curD = preferredDay ? Number(preferredDay) : (Number(edD.value) || 1);
+        const finalD = Math.min(curD, maxDays);
+
+        let dHtml = "";
+        for(let i = 1; i <= maxDays; i++) {
+            const v = String(i).padStart(2, '0');
+            dHtml += `<option value="${v}" ${i === finalD ? 'selected' : ''}>${v}</option>`;
+        }
+        edD.innerHTML = dHtml;
+    }
+
+    function syncDateVal() {
+        const d = document.getElementById('edD').value || '01';
+        const m = document.getElementById('edM').value || '01';
+        const y = document.getElementById('edY').value || '2026';
+        document.getElementById('ed').value = `${y}-${m}-${d}`;
+    }
+
+    function setDateInputs(dateStr) {
+        const safe = clampDateRange(dateStr);
+        const [y, m, d] = safe.split('-');
+        document.getElementById('edY').value = y;
+        document.getElementById('edM').value = m;
+        fixDayMax(d);
+        syncDateVal();
+    }
+
+    function getAttDays(r) {
+        if(typeof r.att === 'number' && !isNaN(r.att)) return r.att;
+        const txt = String(r.name || '');
+        if(txt.includes('1.5') || txt.includes('૧.૫')) return 1.5;
+        if(txt.includes('0.5') || txt.includes('૦.૫')) return 0.5;
+        if(txt.includes('2') || txt.includes('૨')) return 2;
+        if(txt.includes('1') || txt.includes('૧')) return 1;
+        return 0;
+    }
+
+    function getAttText(r, d) {
+        if(typeof r.attIdx === 'number' && !isNaN(r.attIdx) && d.atts[r.attIdx]) {
+            return d.atts[r.attIdx];
+        }
+        const txt = String(r.name || '');
+        if(txt.includes('अमावस') || txt.includes('અમાસ') || txt.toLowerCase().includes('amavas')) {
+            return d.atts[5];
+        }
+        if(typeof r.att === 'number' && !isNaN(r.att)) {
+            const vls = [1, 1.5, 2, 0.5, 0];
+            const idx = vls.indexOf(r.att);
+            if(idx !== -1 && d.atts[idx]) return d.atts[idx];
+        }
+        return r.name || '-';
+    }
+
+    function rRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+    }
+
+    function createPng(size, drawFn) {
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        drawFn(ctx, size);
+        return c.toDataURL('image/png');
+    }
+
+    function drawCalIcon(ctx, col) {
+        ctx.strokeStyle = col;
+        ctx.fillStyle = col;
+        ctx.lineWidth = 3.2;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        rRect(ctx, 8, 11, 32, 29, 4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(8, 20); ctx.lineTo(40, 20);
+        ctx.moveTo(16, 6); ctx.lineTo(16, 13);
+        ctx.moveTo(32, 6); ctx.lineTo(32, 13);
+        ctx.stroke();
+        ctx.fillRect(15, 26, 5, 5);
+        ctx.fillRect(22, 26, 5, 5);
+        ctx.fillRect(29, 26, 5, 5);
+    }
+
+    function drawPetrolIcon(ctx, col) {
+        ctx.strokeStyle = col;
+        ctx.fillStyle = col;
+        ctx.lineWidth = 3;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        rRect(ctx, 11, 9, 20, 30, 3);
+        ctx.stroke();
+        ctx.fillRect(15, 14, 12, 8);
+        ctx.beginPath();
+        ctx.moveTo(31, 16);
+        ctx.lineTo(36, 16);
+        ctx.lineTo(36, 33);
+        ctx.quadraticCurveTo(36, 37, 33, 37);
+        ctx.lineTo(31, 37);
+        ctx.moveTo(8, 39);
+        ctx.lineTo(34, 39);
+        ctx.stroke();
+    }
+
+    function drawTransferIcon(ctx, col, isDown) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(24, 9); ctx.lineTo(24, 30);
+        if(isDown) {
+            ctx.moveTo(16, 22); ctx.lineTo(24, 30); ctx.lineTo(32, 22);
+        } else {
+            ctx.moveTo(16, 17); ctx.lineTo(24, 9); ctx.lineTo(32, 17);
+        }
+        ctx.moveTo(10, 37); ctx.lineTo(38, 37);
+        ctx.stroke();
+    }
+
+    function drawExcelIcon(ctx, col) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3;
+        ctx.lineJoin = 'round';
+        rRect(ctx, 8, 9, 32, 30, 4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(8, 19); ctx.lineTo(40, 19);
+        ctx.moveTo(8, 29); ctx.lineTo(40, 29);
+        ctx.moveTo(20, 19); ctx.lineTo(20, 39);
+        ctx.stroke();
+    }
+
+    function drawPdfIcon(ctx, col) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(11, 7);
+        ctx.lineTo(28, 7);
+        ctx.lineTo(37, 16);
+        ctx.lineTo(37, 41);
+        ctx.lineTo(11, 41);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(28, 7); ctx.lineTo(28, 16); ctx.lineTo(37, 16);
+        ctx.stroke();
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(16, 23); ctx.lineTo(32, 23);
+        ctx.moveTo(16, 30); ctx.lineTo(32, 30);
+        ctx.moveTo(16, 36); ctx.lineTo(25, 36);
+        ctx.stroke();
+    }
+
+    function drawMailIcon(ctx, col) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        rRect(ctx, 7, 11, 34, 26, 4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(8, 13);
+        ctx.lineTo(24, 26);
+        ctx.lineTo(40, 13);
+        ctx.stroke();
+    }
+
+    function drawExitIcon(ctx, col) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3.6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(22, 9);
+        ctx.lineTo(10, 9);
+        ctx.lineTo(10, 39);
+        ctx.lineTo(22, 39);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(19, 24);
+        ctx.lineTo(39, 24);
+        ctx.moveTo(31, 16);
+        ctx.lineTo(39, 24);
+        ctx.lineTo(31, 32);
+        ctx.stroke();
+    }
+
+    function drawCloudIcon(ctx, col) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(14, 34);
+        ctx.lineTo(34, 34);
+        ctx.arc(33, 27, 7, 0.5 * Math.PI, 1.5 * Math.PI, true);
+        ctx.arc(24, 19, 9, 0, Math.PI, true);
+        ctx.arc(14, 26, 8, 1.45 * Math.PI, 0.5 * Math.PI, true);
+        ctx.closePath();
+        ctx.stroke();
+    }
+
+    function drawLockIcon(ctx, col) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        rRect(ctx, 11, 21, 26, 19, 4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(24, 17, 7, Math.PI, 0);
+        ctx.lineTo(31, 21);
+        ctx.moveTo(17, 17);
+        ctx.lineTo(17, 21);
+        ctx.stroke();
+    }
+
+    function drawGearIcon(ctx, col) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(24, 24, 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(24, 24, 14, 0, Math.PI * 2);
+        ctx.stroke();
+        for(let i = 0; i < 8; i++) {
+            const ang = (i * Math.PI) / 4;
+            ctx.beginPath();
+            ctx.moveTo(24 + Math.cos(ang) * 14, 24 + Math.sin(ang) * 14);
+            ctx.lineTo(24 + Math.cos(ang) * 19, 24 + Math.sin(ang) * 19);
+            ctx.stroke();
+        }
+    }
+
+    function buildPngIcons() {
+        PNG_ICONS.xdsLogo = createPng(128, (ctx) => {
+            ctx.fillStyle = '#ffffff';
+            rRect(ctx, 0, 0, 128, 128, 18);
+            ctx.fill();
+
+            const grad = ctx.createLinearGradient(0, 10, 0, 118);
+            grad.addColorStop(0, '#f8fafc');
+            grad.addColorStop(1, '#cbd5e1');
+            ctx.fillStyle = grad;
+            rRect(ctx, 8, 8, 112, 112, 14);
+            ctx.fill();
+
+            ctx.strokeStyle = '#0d2352';
+            ctx.lineWidth = 8;
+            rRect(ctx, 7, 7, 114, 114, 14);
+            ctx.stroke();
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '900 58px Arial, sans-serif';
+            ctx.fillStyle = '#2c629a';
+            ctx.fillText('X', 31, 61);
+            ctx.fillText('S', 97, 61);
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.35)';
+            ctx.shadowBlur = 6;
+            ctx.shadowOffsetY = 3;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 10;
+            ctx.lineJoin = 'round';
+            ctx.strokeText('D', 64, 61);
+            ctx.restore();
+
+            ctx.fillStyle = '#0d2352';
+            ctx.fillText('D', 64, 61);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(28, 97);
+            ctx.lineTo(100, 97);
+            ctx.lineTo(104, 102);
+            ctx.lineTo(104, 117);
+            ctx.lineTo(24, 117);
+            ctx.lineTo(24, 102);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#0d2352';
+            ctx.font = 'bold 8.5px Arial, sans-serif';
+            ctx.fillText('DIGITAL SOLUTION', 64, 108);
+        });
+
+        PNG_ICONS.arrowLight = createPng(32, (ctx) => {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(6, 10); ctx.lineTo(26, 10); ctx.lineTo(16, 23);
+            ctx.closePath();
+            ctx.fill();
+        });
+
+        PNG_ICONS.calDark = createPng(48, (ctx) => drawCalIcon(ctx, '#1e293b'));
+        PNG_ICONS.calLight = createPng(48, (ctx) => drawCalIcon(ctx, '#f8fafc'));
+        PNG_ICONS.downDark = createPng(48, (ctx) => drawTransferIcon(ctx, '#1e293b', true));
+        PNG_ICONS.downLight = createPng(48, (ctx) => drawTransferIcon(ctx, '#f8fafc', true));
+        PNG_ICONS.upDark = createPng(48, (ctx) => drawTransferIcon(ctx, '#1e293b', false));
+        PNG_ICONS.upLight = createPng(48, (ctx) => drawTransferIcon(ctx, '#f8fafc', false));
+        PNG_ICONS.excelWhite = createPng(48, (ctx) => drawExcelIcon(ctx, '#ffffff'));
+        PNG_ICONS.pdfWhite = createPng(48, (ctx) => drawPdfIcon(ctx, '#ffffff'));
+        PNG_ICONS.mailDark = createPng(48, (ctx) => drawMailIcon(ctx, '#1e293b'));
+        PNG_ICONS.mailLight = createPng(48, (ctx) => drawMailIcon(ctx, '#f8fafc'));
+        PNG_ICONS.exitWhite = createPng(48, (ctx) => drawExitIcon(ctx, '#ffffff'));
+        PNG_ICONS.exitRed = createPng(48, (ctx) => drawExitIcon(ctx, '#dc2626'));
+        PNG_ICONS.cloudDark = createPng(48, (ctx) => drawCloudIcon(ctx, '#1e293b'));
+        PNG_ICONS.cloudLight = createPng(48, (ctx) => drawCloudIcon(ctx, '#ffffff'));
+        PNG_ICONS.lockDark = createPng(48, (ctx) => drawLockIcon(ctx, '#1e293b'));
+        PNG_ICONS.lockLight = createPng(48, (ctx) => drawLockIcon(ctx, '#ffffff'));
+        PNG_ICONS.gearDark = createPng(48, (ctx) => drawGearIcon(ctx, '#1e293b'));
+        PNG_ICONS.gearLight = createPng(48, (ctx) => drawGearIcon(ctx, '#f8fafc'));
+
+        PNG_ICONS.earn = createPng(48, (ctx) => {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(24, 24, 18, 0, Math.PI * 2);
+            ctx.moveTo(24, 15); ctx.lineTo(24, 33);
+            ctx.moveTo(15, 24); ctx.lineTo(33, 24);
+            ctx.stroke();
+        });
+
+        PNG_ICONS.paid = createPng(48, (ctx) => {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(24, 24, 18, 0, Math.PI * 2);
+            ctx.moveTo(15, 24); ctx.lineTo(33, 24);
+            ctx.stroke();
+        });
+
+        PNG_ICONS.bal = createPng(48, (ctx) => {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.arc(24, 24, 18, 0, Math.PI * 2);
+            ctx.moveTo(15, 24); ctx.lineTo(21, 30); ctx.lineTo(33, 18);
+            ctx.stroke();
+        });
+
+        PNG_ICONS.petrol = createPng(48, (ctx) => drawPetrolIcon(ctx, '#ffffff'));
+        PNG_ICONS.att = createPng(48, (ctx) => drawCalIcon(ctx, '#ffffff'));
+
+        PNG_ICONS.save = createPng(48, (ctx) => {
+            ctx.strokeStyle = '#ffffff';
+            ctx.fillStyle = '#ffffff';
+            ctx.lineWidth = 3.2;
+            ctx.lineJoin = 'round';
+            rRect(ctx, 8, 8, 32, 32, 4);
+            ctx.stroke();
+            ctx.fillRect(15, 8, 15, 11);
+            ctx.fillRect(14, 25, 20, 15);
+            ctx.clearRect(24, 10, 3, 7);
+        });
+
+        PNG_ICONS.wa = createPng(48, (ctx) => {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.arc(24, 23, 16, 0.72 * Math.PI, 2.55 * Math.PI);
+            ctx.lineTo(11, 37);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.lineWidth = 3.8;
+            ctx.beginPath();
+            ctx.arc(26, 21, 9, 0.45 * Math.PI, 1.05 * Math.PI);
+            ctx.stroke();
+        });
+
+        PNG_ICONS.del = createPng(48, (ctx) => {
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 3.4;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(10, 13); ctx.lineTo(38, 13);
+            ctx.moveTo(19, 13); ctx.lineTo(19, 9); ctx.lineTo(29, 9); ctx.lineTo(29, 13);
+            ctx.stroke();
+            rRect(ctx, 13, 16, 22, 24, 3);
+            ctx.stroke();
+            ctx.lineWidth = 2.8;
+            ctx.beginPath();
+            ctx.moveTo(20, 21); ctx.lineTo(20, 34);
+            ctx.moveTo(28, 21); ctx.lineTo(28, 34);
+            ctx.stroke();
+        });
+
+        Object.keys(ThemePalettes).forEach(col => {
+            PNG_ICONS.themes[col] = createPng(48, (ctx) => {
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                ctx.arc(24, 24, 19, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                ctx.fillStyle = 'rgba(255,255,255,0.35)';
+                ctx.beginPath();
+                ctx.arc(18, 17, 5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        });
+
+        document.getElementById('favIcon').href = PNG_ICONS.xdsLogo;
+        document.getElementById('icoLockLogo').src = PNG_ICONS.xdsLogo;
+        document.getElementById('icoSetupLogo').src = PNG_ICONS.xdsLogo;
+        document.getElementById('icoLockWa').src = PNG_ICONS.wa;
+        document.getElementById('icoDiary').src = PNG_ICONS.xdsLogo;
+        document.getElementById('icoModalLogo').src = PNG_ICONS.xdsLogo;
+        document.getElementById('icoConfirmDel').src = PNG_ICONS.del;
+        document.getElementById('icoArrow').src = PNG_ICONS.arrowLight;
+        document.getElementById('icoExcel').src = PNG_ICONS.excelWhite;
+        document.getElementById('icoPdf').src = PNG_ICONS.pdfWhite;
+        document.getElementById('icoExit').src = PNG_ICONS.exitWhite;
+        document.getElementById('icoEarn').src = PNG_ICONS.earn;
+        document.getElementById('icoPaid').src = PNG_ICONS.paid;
+        document.getElementById('icoBal').src = PNG_ICONS.bal;
+        document.getElementById('icoPetrol').src = PNG_ICONS.petrol;
+        document.getElementById('icoAtt').src = PNG_ICONS.att;
+        document.getElementById('icoSave').src = PNG_ICONS.save;
+        document.getElementById('icoWa').src = PNG_ICONS.wa;
+    }
+
+    function esc(str) {
+        return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function applyThemeVars(color) {
+        const pal = ThemePalettes[color] || ThemePalettes["#054d44"];
+        const root = document.documentElement.style;
+        root.setProperty('--p', pal.p);
+        root.setProperty('--a', pal.a);
+        root.setProperty('--bg', pal.bg);
+        root.setProperty('--c', pal.c);
+        root.setProperty('--in', pal.inBg);
+        root.setProperty('--d', pal.d);
+        root.setProperty('--b', pal.b);
+        root.setProperty('--t', pal.t);
+        root.setProperty('--ec', pal.ec);
+        root.setProperty('--pc', pal.pc);
+        root.colorScheme = pal.dark ? 'dark' : 'light';
+    }
+
+    function switchLockTab(mode) {
+        const isCloud = (mode === 'cloud');
+        document.getElementById('cloudLoginView').style.display = isCloud ? 'block' : 'none';
+        document.getElementById('offlineLoginView').style.display = isCloud ? 'none' : 'block';
+        document.getElementById('tabCloudBtn').classList.toggle('active', isCloud);
+        document.getElementById('tabOffBtn').classList.toggle('active', !isCloud);
+        updateTabIcons();
+    }
+
+    function updateTabIcons() {
+        const currentThemeVal = lsGet(THEME_KEY) || "#054d44";
+        const pal = ThemePalettes[currentThemeVal] || ThemePalettes["#054d44"];
+        const cActive = document.getElementById('tabCloudBtn').classList.contains('active');
+        const oActive = document.getElementById('tabOffBtn').classList.contains('active');
+        document.getElementById('icoTabCloud').src = (cActive || pal.dark) ? PNG_ICONS.cloudLight : PNG_ICONS.cloudDark;
+        document.getElementById('icoTabOff').src = (oActive || pal.dark) ? PNG_ICONS.lockLight : PNG_ICONS.lockDark;
+    }
+
+    function initFirebase() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        const activeCfg = getActiveFbConfig();
+
+        if(!activeCfg || typeof firebase === 'undefined') {
+            document.getElementById('fbStatus').innerText = d.fbNotReady;
+            document.getElementById('syncBadge').innerText = d.fbSyncOff;
+            switchLockTab(activeCfg ? 'cloud' : 'offline');
+            return;
+        }
+        try {
+            if(!firebase.apps.length) {
+                firebase.initializeApp(activeCfg);
+            }
+            fbAuth = firebase.auth();
+            fbDb = firebase.firestore();
+            fbDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+            document.getElementById('fbStatus').innerText = d.fbReady;
+            switchLockTab('cloud');
+
+            fbAuth.onAuthStateChanged((user) => {
+                if(user) {
+                    currentUser = user;
+                    document.getElementById('syncBadge').innerText = LangData[document.getElementById('appLang').value].fbSyncOn;
+                    startCloudSync(user.uid, user.email || '');
+                    openApp();
+                } else {
+                    currentUser = null;
+                    document.getElementById('syncBadge').innerText = LangData[document.getElementById('appLang').value].fbSyncOff;
+                    if(unsubEntries) { unsubEntries(); unsubEntries = null; }
+                }
+            });
+        } catch(e) {
+            document.getElementById('fbStatus').innerText = d.fbNotReady;
+            document.getElementById('syncBadge').innerText = d.fbSyncOff;
+            switchLockTab('offline');
+        }
+    }
+
+    function startCloudSync(uid, email) {
+        if(!fbDb) return;
+        const lastUid = lsGet(LAST_UID_KEY);
+        const userRef = fbDb.collection('users').doc(uid);
+
+        if(lastUid && lastUid !== uid) {
+            lsSet(DATA_KEY, "[]");
+        } else if(!lastUid) {
+            const localRows = safeGetData();
+            if(localRows.length > 0) {
+                const batch = fbDb.batch();
+                localRows.slice(0, 450).forEach(r => {
+                    batch.set(userRef.collection('entries').doc(String(r.id)), r);
+                });
+                batch.commit().catch(() => {});
+            }
+        }
+        lsSet(LAST_UID_KEY, uid);
+
+        userRef.get().then((doc) => {
+            if(doc.exists) {
+                const p = doc.data();
+                if(p.name) { lsSet(SAVED_NAME_KEY, p.name); document.getElementById('en').value = p.name; }
+                if(p.site) { lsSet(SAVED_SITE_KEY, p.site); document.getElementById('es').value = p.site; }
+                if(p.rate && Number(p.rate) > 0) { lsSet(SAVED_RATE_KEY, p.rate); document.getElementById('er').value = p.rate; }
+                if(p.catIdx !== undefined) {
+                    const idx = Math.min(5, Math.max(0, Number(p.catIdx) || 0));
+                    lsSet(SAVED_CAT_KEY, idx);
+                    document.getElementById('ec').selectedIndex = idx;
+                }
+            } else {
+                userRef.set({ email: email, createdAt: Date.now() }, { merge: true }).catch(() => {});
+            }
+        }).catch(() => {});
+
+        if(unsubEntries) unsubEntries();
+        unsubEntries = userRef.collection('entries').onSnapshot((snap) => {
+            const cloudRows = [];
+            snap.forEach(doc => {
+                const item = doc.data();
+                if(item && item.date) {
+                    cloudRows.push({ ...item, id: item.id || doc.id });
+                }
+            });
+            lsSet(DATA_KEY, JSON.stringify(cloudRows));
+            render();
+        }, () => {});
+    }
+
+    function saveProfileCloud() {
+        if(!fbDb || !currentUser) return;
+        const n = document.getElementById('en').value.trim();
+        const s = document.getElementById('es').value.trim();
+        const r = Math.max(0, Number(document.getElementById('er').value) || 0);
+        const catIdx = document.getElementById('ec').selectedIndex;
+        const payload = { catIdx: catIdx, updatedAt: Date.now() };
+        if(n) payload.name = n;
+        if(s) payload.site = s;
+        if(r > 0) payload.rate = r;
+        fbDb.collection('users').doc(currentUser.uid).set(payload, { merge: true }).catch(() => {});
+    }
+
+    function fbLogin() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        if(!fbAuth) { showToast(d.fbNeedConfig); return; }
+        const em = document.getElementById('fbEmail').value.trim();
+        const pw = document.getElementById('fbPass').value.trim();
+        if(!em || !pw) { showToast(d.fbFillBoth); return; }
+        fbAuth.signInWithEmailAndPassword(em, pw).catch((err) => {
+            showToast(d.fbErrPrefix + (err.message || d.loginErr));
+        });
+    }
+
+    function fbRegister() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        if(!fbAuth) { showToast(d.fbNeedConfig); return; }
+        const em = document.getElementById('fbEmail').value.trim();
+        const pw = document.getElementById('fbPass').value.trim();
+        if(!em || !pw) { showToast(d.fbFillBoth); return; }
+        fbAuth.createUserWithEmailAndPassword(em, pw).then(() => {
+            showToast(d.fbRegDone);
+        }).catch((err) => {
+            showToast(d.fbErrPrefix + (err.message || d.loginErr));
+        });
+    }
+
+    function fbForgot() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        if(!fbAuth) { showToast(d.fbNeedConfig); return; }
+        const em = document.getElementById('fbEmail').value.trim();
+        if(!em) { showToast(d.fbNeedEmail); return; }
+        fbAuth.sendPasswordResetEmail(em).then(() => {
+            showToast(d.fbResetSent);
+        }).catch((err) => {
+            showToast(d.fbErrPrefix + err.message);
+        });
+    }
+
+    function init() {
+        buildPngIcons();
+        normalizeStoredData();
+
+        const savedPass = lsGet(PASS_KEY);
+        if(savedPass) {
+            document.getElementById('activationView').style.display = 'none';
+        } else {
+            let tempReq = lsGet(REQ_KEY);
+            if(!tempReq) {
+                tempReq = Math.floor(1000 + Math.random() * 8000);
+                lsSet(REQ_KEY, tempReq);
+            }
+            currentReq = tempReq;
+            document.getElementById('showReq').innerText = "REQ-" + currentReq;
+        }
+
+        document.getElementById('ed').value = clampDateRange(todayStr());
+        
+        const legacyName = lsGet(SAVED_NAME_KEY);
+        const legacySite = lsGet(SAVED_SITE_KEY);
+        const legacyRate = lsGet(SAVED_RATE_KEY);
+        if(legacyName) document.getElementById('en').value = legacyName;
+        if(legacySite) document.getElementById('es').value = legacySite;
+        if(legacyRate && Number(legacyRate) > 0) document.getElementById('er').value = legacyRate;
+
+        const curYr = String(new Date().getFullYear());
+        const defaultYr = (curYr >= "2026" && curYr <= "2030") ? curYr : "2026";
+        let savedYr = lsGet(YEAR_KEY) || defaultYr;
+        if(!["2026","2027","2028","2029","2030","all"].includes(savedYr)) savedYr = defaultYr;
+        document.getElementById('yearFilter').value = savedYr;
+
+        if(!lsGet(MONTH_KEY)) {
+            lsSet(MONTH_KEY, "all");
+        }
+
+        const savedTheme = lsGet(THEME_KEY) || "#054d44";
+        applyThemeVars(ThemePalettes[savedTheme] ? savedTheme : "#054d44");
+
+        let savedLang = lsGet(LANG_KEY) || "hi";
+        if(!LangData[savedLang]) savedLang = "hi";
+        syncLang(savedLang);
+
+        initFirebase();
+    }
+
+    function verify() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        const val = document.getElementById('keyIn').value.trim();
+        const savedPass = lsGet(PASS_KEY);
+
+        if(val === MASTER) {
+            openApp();
+            return;
+        }
+        if(savedPass) {
+            if(val === savedPass) {
+                openApp();
+            } else {
+                showToast(d.loginErr);
+            }
+        } else {
+            const code = (Number(currentReq) + 111).toString();
+            if(val === code) {
+                document.getElementById('lockSystem').style.display = 'none';
+                document.getElementById('passSetup').style.display = 'flex';
+                setTimeout(() => document.getElementById('myPass').focus(), 50);
+            } else {
+                showToast(d.loginErr);
+            }
+        }
+    }
+
+    function savePass() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        const p = document.getElementById('myPass').value.trim();
+        if(p.length >= 4) {
+            lsSet(PASS_KEY, p);
+            openApp();
+        } else {
+            showToast(d.passErr);
+        }
+    }
+
+    function openApp() {
+        document.getElementById('keyIn').value = '';
+        document.getElementById('myPass').value = '';
+        document.getElementById('fbPass').value = '';
+        document.getElementById('lockSystem').style.display = 'none';
+        document.getElementById('passSetup').style.display = 'none';
+        document.getElementById('app').style.display = 'flex';
+        render();
+    }
+
+    function sendWA() {
+        openUrl(`https://api.whatsapp.com/send?phone=916359190330&text=${encodeURIComponent('REQ-' + currentReq)}`);
+    }
+
+    function openAbout() { document.getElementById('aboutModal').classList.add('open'); }
+    function closeAbout() { document.getElementById('aboutModal').classList.remove('open'); }
+    function closeCopyModal() { document.getElementById('copyModal').classList.remove('open'); }
+
+    function askDel(id, infoText) {
+        const d = LangData[document.getElementById('appLang').value];
+        confirmMode = 'del';
+        pendingDelId = String(id);
+        document.getElementById('icoConfirmDel').src = PNG_ICONS.del;
+        document.getElementById('confirmMsg').innerText = d.delQ;
+        document.getElementById('confirmInfo').innerText = infoText || '';
+        document.getElementById('confirmNoBtn').innerText = d.noBtn;
+        document.getElementById('confirmYesBtn').innerText = d.yesBtn;
+        document.getElementById('confirmModal').classList.add('open');
+    }
+
+    function askExit() {
+        const d = LangData[document.getElementById('appLang').value];
+        confirmMode = 'exit';
+        pendingDelId = null;
+        document.getElementById('icoConfirmDel').src = PNG_ICONS.exitRed;
+        document.getElementById('confirmMsg').innerText = d.exitQ;
+        document.getElementById('confirmInfo').innerText = d.exitSub;
+        document.getElementById('confirmNoBtn').innerText = d.noBtn;
+        document.getElementById('confirmYesBtn').innerText = d.exitYes;
+        document.getElementById('confirmModal').classList.add('open');
+    }
+
+    function closeConfirmModal() {
+        pendingDelId = null;
+        confirmMode = null;
+        document.getElementById('confirmModal').classList.remove('open');
+    }
+
+    function handleConfirmYes() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        if(confirmMode === 'del' && pendingDelId !== null) {
+            const delId = pendingDelId;
+            const data = safeGetData().filter(r => String(r.id) !== delId);
+            lsSet(DATA_KEY, JSON.stringify(data));
+            if(fbDb && currentUser) {
+                fbDb.collection('users').doc(currentUser.uid).collection('entries').doc(delId).delete().catch(() => {});
+            }
+            closeConfirmModal();
+            render();
+            showToast(d.deleted);
+        } else if(confirmMode === 'exit') {
+            closeConfirmModal();
+            closeAbout();
+            closeCopyModal();
+            closeFbCfgModal();
+            const m = document.getElementById('themeMenu');
+            if(m) m.classList.remove('open');
+            if(unsubEntries) { unsubEntries(); unsubEntries = null; }
+            if(fbAuth && fbAuth.currentUser) {
+                fbAuth.signOut().catch(() => {});
+            }
+            currentUser = null;
+            document.getElementById('syncBadge').innerText = d.fbSyncOff;
+            try { window.close(); } catch(e) {}
+            document.getElementById('app').style.display = 'none';
+            document.getElementById('passSetup').style.display = 'none';
+            document.getElementById('keyIn').value = '';
+            document.getElementById('fbPass').value = '';
+            if(lsGet(PASS_KEY)) {
+                document.getElementById('activationView').style.display = 'none';
+            }
+            document.getElementById('lockSystem').style.display = 'flex';
+            showToast(d.exited);
+        }
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if(e.key === 'Escape') {
+            closeAbout();
+            closeConfirmModal();
+            closeCopyModal();
+            closeFbCfgModal();
+        }
+    });
+
+    function onYearChange(val) {
+        lsSet(YEAR_KEY, val);
+        render();
+    }
+
+    function onMonthChange(val) {
+        lsSet(MONTH_KEY, val);
+        render();
+    }
+
+    function toggleThemeMenu(e) {
+        e.stopPropagation();
+        document.getElementById('themeMenu').classList.toggle('open');
+    }
+
+    document.addEventListener('click', () => {
+        const m = document.getElementById('themeMenu');
+        if(m) m.classList.remove('open');
+    });
+
+    function updateThemeUI() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        const currentThemeVal = lsGet(THEME_KEY) || "#054d44";
+        let menuHtml = "";
+        let curName = d.themes[0][1];
+        let curVal = d.themes[0][0];
+
+        d.themes.forEach(t => {
+            const isSel = (t[0] === currentThemeVal);
+            if(isSel) { curName = t[1]; curVal = t[0]; }
+            menuHtml += `<div class="theme-opt ${isSel ? 'active' : ''}" onclick="changeTheme('${t[0]}')"><img src="${PNG_ICONS.themes[t[0]]}" class="ico" alt=""><span>${t[1]}</span></div>`;
+        });
+
+        const pal = ThemePalettes[curVal] || ThemePalettes["#054d44"];
+        document.getElementById('themeMenu').innerHTML = menuHtml;
+        document.getElementById('curThemeImg').src = PNG_ICONS.themes[curVal];
+        document.getElementById('curThemeName').innerText = curName;
+        document.getElementById('icoCal').src = pal.dark ? PNG_ICONS.calLight : PNG_ICONS.calDark;
+        document.getElementById('icoDown').src = pal.dark ? PNG_ICONS.downLight : PNG_ICONS.downDark;
+        document.getElementById('icoUp').src = pal.dark ? PNG_ICONS.upLight : PNG_ICONS.upDark;
+        document.getElementById('icoModalMail').src = pal.dark ? PNG_ICONS.mailLight : PNG_ICONS.mailDark;
+        document.getElementById('icoFbGear').src = pal.dark ? PNG_ICONS.gearLight : PNG_ICONS.gearDark;
+        updateTabIcons();
+    }
+
+    function changeTheme(color) {
+        applyThemeVars(color);
+        lsSet(THEME_KEY, color);
+        updateThemeUI();
+        document.getElementById('themeMenu').classList.remove('open');
+    }
+
+    function syncLang(val) {
+        if(!LangData[val]) val = "hi";
+        lsSet(LANG_KEY, val);
+        document.getElementById('lockLang').value = val;
+        document.getElementById('appLang').value = val;
+        changeL();
+    }
+
+    function changeL() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+
+        document.getElementById('lockTitle').innerText = d.title;
+        document.getElementById('lockTagline').innerText = d.tagline;
+        document.getElementById('tabCloudTxt').innerText = d.tabCloud;
+        document.getElementById('tabOffTxt').innerText = d.tabOff;
+        document.getElementById('fbEmail').placeholder = d.fbEmailPh;
+        document.getElementById('fbPass').placeholder = d.fbPassPh;
+        document.getElementById('fbLoginBtn').innerText = d.fbLogin;
+        document.getElementById('fbRegBtn').innerText = d.fbReg;
+        document.getElementById('fbForgotBtn').innerText = d.fbForgot;
+        document.getElementById('fbCfgBtnTxt').innerText = d.fbCfgBtn;
+        document.getElementById('fbCfgTitle').innerText = d.fbCfgTitle;
+        document.getElementById('fbCfgHint').innerText = d.fbCfgHint;
+        document.getElementById('fbCfgSaveBtn').innerText = d.fbCfgSave;
+        document.getElementById('fbCfgClearBtn').innerText = d.fbCfgClear;
+        document.getElementById('fbCfgCloseBtn').innerText = d.closeWord;
+        document.getElementById('fbStatus').innerText = (fbAuth && getActiveFbConfig()) ? d.fbReady : d.fbNotReady;
+        document.getElementById('syncBadge').innerText = currentUser ? d.fbSyncOn : d.fbSyncOff;
+
+        document.getElementById('lockLabel').innerText = d.lockLbl;
+        document.getElementById('loginBtn').innerText = d.login;
+        document.getElementById('waBtnTxt').innerText = d.wa;
+        document.getElementById('setupTitle').innerText = d.setup;
+        document.getElementById('setupSub').innerText = d.setupSub;
+        document.getElementById('passBtn').innerText = d.passSave;
+        document.getElementById('exitBtnTxt').innerText = d.exitBtn;
+
+        document.getElementById('appTitle').innerText = d.title;
+        document.getElementById('appTagline').innerText = d.tagline;
+        document.getElementById('lblYear').innerText = d.yearLbl;
+        document.getElementById('optAllYears').innerText = d.allYears;
+        document.getElementById('lblEarn').innerText = d.earn;
+        document.getElementById('lblPaid').innerText = d.paid;
+        document.getElementById('lblBal').innerText = d.bal;
+        document.getElementById('lblPetrol').innerText = d.petrolLbl;
+        document.getElementById('lblAtt').innerText = d.attLbl;
+        document.getElementById('en').placeholder = d.name;
+        document.getElementById('es').placeholder = d.sitePh;
+        document.getElementById('er').placeholder = d.rate;
+        document.getElementById('eb').placeholder = d.extra;
+        document.getElementById('eu').placeholder = d.upad;
+        document.getElementById('saveBtnTxt').innerText = d.save;
+        document.getElementById('shareBtnTxt').innerText = d.share;
+        document.getElementById('excelBtnTxt').innerText = d.excelBtn;
+        document.getElementById('pdfBtnTxt').innerText = d.pdfBtn;
+        document.getElementById('bkSaveTxt').innerText = d.bkSave;
+        document.getElementById('bkLoadTxt').innerText = d.bkLoad;
+        document.getElementById('copyModalTitle').innerText = d.excelBtn;
+        document.getElementById('copyModalHint').innerText = d.copyHint;
+        document.getElementById('copyCloseBtn').innerText = d.closeWord;
+
+        const locale = l === 'gu' ? 'gu-IN' : (l === 'en' ? 'en-IN' : 'hi-IN');
+        const nowDt = new Date();
+        const wk = nowDt.toLocaleDateString(locale, { weekday: 'short' });
+        const ddNow = String(nowDt.getDate()).padStart(2, '0');
+        const mmNow = d.months[nowDt.getMonth()];
+        const yyNow = nowDt.getFullYear();
+        document.getElementById('liveDate').innerText = `${wk}, ${ddNow} ${mmNow} ${yyNow}`;
+
+        const curMo = lsGet(MONTH_KEY) || "all";
+        let mH = `<option value="all">${d.allMonths}</option>`;
+        let formMH = "";
+        d.months.forEach((mName, idx) => {
+            const mVal = String(idx + 1).padStart(2, '0');
+            mH += `<option value="${mVal}" ${mVal === curMo ? 'selected' : ''}>${mVal} - ${mName}</option>`;
+            formMH += `<option value="${mVal}">${mVal} - ${mName}</option>`;
+        });
+        document.getElementById('monthFilter').innerHTML = mH;
+        document.getElementById('edM').innerHTML = formMH;
+
+        const curEd = document.getElementById('ed').value || todayStr();
+        setDateInputs(curEd);
+
+        let tHead = ""; d.head.forEach(h => tHead += `<th>${h}</th>`);
+        document.getElementById('tableHead').innerHTML = tHead;
+
+        const savedCatIdx = Math.min(d.cats.length - 1, Math.max(0, Number(lsGet(SAVED_CAT_KEY) || 0)));
+        let cH = ""; 
+        d.cats.forEach((c, idx) => {
+            const sel = (idx === savedCatIdx) ? "selected" : "";
+            cH += `<option value="${c}" ${sel}>${c}</option>`;
+        });
+        document.getElementById('ec').innerHTML = cH;
+
+        const prevAttIdx = Math.max(0, document.getElementById('ea').selectedIndex);
+        let aH = ""; const vls = [1, 1.5, 2, 0.5, 0, 0]; 
+        d.atts.forEach((a, i) => aH += `<option value="${vls[i]}" ${i === prevAttIdx ? 'selected' : ''}>${a}</option>`);
+        document.getElementById('ea').innerHTML = aH;
+
+        updateThemeUI();
+        render();
+    }
+
+    function save() {
+        const l = document.getElementById('appLang').value;
+        const n = document.getElementById('en').value.trim();
+        if(!n) {
+            showToast(LangData[l].nameErr);
+            document.getElementById('en').focus();
+            return;
+        }
+        
+        syncDateVal();
+        const enteredDate = document.getElementById('ed').value || clampDateRange(todayStr());
+        const s = document.getElementById('es').value.trim();
+        const attSelect = document.getElementById('ea');
+        const attIdx = attSelect.selectedIndex;
+        const attText = attSelect.options[attIdx].text;
+        
+        const r = Math.max(0, Number(document.getElementById('er').value) || 0);
+        const a = Number(attSelect.value) || 0;
+        const e = Math.round(Math.max(0, Number(document.getElementById('eb').value) || 0));
+        const p = Math.round(Math.max(0, Number(document.getElementById('eu').value) || 0));
+        const tot = Math.round((r * a) + e);
+        
+        lsSet(SAVED_NAME_KEY, n);
+        if(s) lsSet(SAVED_SITE_KEY, s);
+        if(r > 0) lsSet(SAVED_RATE_KEY, r);
+        lsSet(SAVED_CAT_KEY, document.getElementById('ec').selectedIndex);
+        
+        const uid = Date.now() + "_" + Math.floor(Math.random() * 1000);
+        const entryObj = { id:uid, date:enteredDate, site: s || '-', name:attText, att:a, attIdx:attIdx, bhada:e, earn:tot, paid:p };
+        const data = safeGetData();
+        data.push(entryObj);
+        lsSet(DATA_KEY, JSON.stringify(data));
+
+        if(fbDb && currentUser) {
+            fbDb.collection('users').doc(currentUser.uid).collection('entries').doc(uid).set(entryObj).catch(() => {});
+            saveProfileCloud();
+        }
+        
+        document.getElementById('eb').value = '';
+        document.getElementById('eu').value = '';
+
+        const entryYr = enteredDate.slice(0, 4);
+        const entryMo = enteredDate.slice(5, 7);
+        const yf = document.getElementById('yearFilter');
+        const mf = document.getElementById('monthFilter');
+
+        if(yf.value !== 'all' && entryYr !== yf.value) {
+            if(entryYr >= "2026" && entryYr <= "2030") {
+                yf.value = entryYr;
+                lsSet(YEAR_KEY, entryYr);
+            } else {
+                yf.value = 'all';
+                lsSet(YEAR_KEY, 'all');
+            }
+        }
+        if(mf.value !== 'all' && entryMo !== mf.value) {
+            mf.value = entryMo;
+            lsSet(MONTH_KEY, entryMo);
+        }
+
+        const today = todayStr();
+        const maxAllowed = (today <= "2030-12-31") ? today : "2030-12-31";
+        if(enteredDate < maxAllowed) {
+            const nxt = nextDayStr(enteredDate);
+            setDateInputs((nxt <= maxAllowed) ? nxt : maxAllowed);
+        }
+        
+        render();
+        showToast(LangData[l].success);
+    }
+
+    function getFilteredSortedData() {
+        const yr = document.getElementById('yearFilter').value;
+        const mo = document.getElementById('monthFilter').value;
+        const allData = safeGetData();
+        const data = allData.filter(r => {
+            const dt = r.date || '';
+            const matchYr = (yr === 'all') || dt.startsWith(yr + '-');
+            const matchMo = (mo === 'all') || (dt.slice(5, 7) === mo);
+            return matchYr && matchMo;
+        });
+        data.sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.id).localeCompare(String(b.id)));
+        return data;
+    }
+
+    function getPeriodText(d) {
+        const yf = document.getElementById('yearFilter');
+        const mf = document.getElementById('monthFilter');
+        const yrTxt = yf.options[yf.selectedIndex].text;
+        const moName = (mf.value === 'all') ? '' : d.months[Number(mf.value) - 1];
+        return (mf.value === 'all') ? yrTxt : `${moName} ${yrTxt}`;
+    }
+
+    function render() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        const data = getFilteredSortedData();
+
+        let h = "", tE = 0, tU = 0, tA = 0, tK = 0;
+        data.forEach(r => {
+            const kVal = Number(r.bhada ?? r.petrol) || 0;
+            const eVal = Number(r.earn) || 0;
+            const pVal = Number(r.paid) || 0;
+            tK += kVal;
+            tE += eVal;
+            tU += pVal;
+            tA += getAttDays(r);
+            const fDate = r.date ? r.date.split('-').reverse().join('-') : '-';
+            const attTxt = getAttText(r, d);
+            const rowId = String(r.id);
+            const infoSummary = `${fDate} • ${attTxt} • ₹${eVal}`;
+            h += `<tr><td>${esc(fDate)}</td><td>${esc(r.site || '-')}</td><td>${esc(attTxt)}</td><td class="pet-txt">₹${kVal}</td><td class="earn-txt">₹${eVal}</td><td class="paid-txt">₹${pVal}</td><td><button type="button" class="del-btn" data-id="${esc(rowId)}" data-info="${esc(infoSummary)}"><img src="${PNG_ICONS.del}" class="ico" alt="X"></button></td></tr>`;
+        });
+
+        const bal = tE - tU;
+        const attClean = Number(tA.toFixed(2));
+        document.getElementById('te').innerText = "₹" + tE;
+        document.getElementById('tu').innerText = "₹" + tU;
+        document.getElementById('tb').innerText = (bal < 0 ? "-₹" + Math.abs(bal) : "₹" + bal);
+        document.getElementById('tk').innerText = "₹" + tK;
+        document.getElementById('ta').innerText = attClean + " " + d.dayUnit;
+        document.getElementById('rows').innerHTML = h || `<tr><td colspan="7" style="text-align:center; padding:12px; opacity:0.7; font-weight:600;">${esc(d.noData)}</td></tr>`;
+    }
+
+    document.getElementById('rows').addEventListener('click', function(ev) {
+        const btn = ev.target.closest('.del-btn');
+        if(!btn) return;
+        const rowId = btn.getAttribute('data-id');
+        const info = btn.getAttribute('data-info');
+        if(rowId) askDel(rowId, info);
+    });
+
+    function saveAsPDF() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        const data = getFilteredSortedData();
+        if(!data.length) {
+            showToast(d.noData);
+            return;
+        }
+        if(typeof window.print !== 'function') {
+            showToast(d.pdfErr);
+            return;
+        }
+
+        const periodTxt = getPeriodText(d);
+        const workerName = document.getElementById('en').value.trim() || '-';
+        const workerCat = document.getElementById('ec').value;
+        const fToday = todayStr().split('-').reverse().join('-');
+
+        let rowsHtml = "";
+        let tE = 0, tU = 0, tA = 0, tK = 0;
+        data.forEach((r, idx) => {
+            const kVal = Number(r.bhada ?? r.petrol) || 0;
+            const eVal = Number(r.earn) || 0;
+            const pVal = Number(r.paid) || 0;
+            tK += kVal;
+            tE += eVal;
+            tU += pVal;
+            tA += getAttDays(r);
+            const fDate = r.date ? r.date.split('-').reverse().join('-') : '-';
+            const attTxt = getAttText(r, d);
+            rowsHtml += `<tr>
+                <td>${idx + 1}</td>
+                <td>${esc(fDate)}</td>
+                <td>${esc(r.site || '-')}</td>
+                <td>${esc(attTxt)}</td>
+                <td>₹${kVal}</td>
+                <td style="color:#15803d;font-weight:700;">₹${eVal}</td>
+                <td style="color:#b91c1c;font-weight:700;">₹${pVal}</td>
+            </tr>`;
+        });
+
+        const bal = tE - tU;
+        const balTxt = (bal < 0 ? "-₹" + Math.abs(bal) : "₹" + bal);
+        const attClean = Number(tA.toFixed(2)) + " " + d.dayUnit;
+
+        document.getElementById('printSheet').innerHTML = `
+            <div class="pdf-head">
+                <div class="pdf-brand">
+                    <img src="${PNG_ICONS.xdsLogo}" class="pdf-logo" alt="XDS">
+                    <div>
+                        <div style="font-size:18px;font-weight:800;color:#054d44;">${esc(d.title)}</div>
+                        <div style="font-size:11px;color:#475569;font-weight:600;">${esc(d.tagline)}</div>
+                    </div>
+                </div>
+                <div class="pdf-meta">
+                    <div><strong>${esc(d.nameLbl)}:</strong> ${esc(workerName)} (${esc(workerCat)})</div>
+                    <div><strong>${esc(d.yearLbl)}</strong> ${esc(periodTxt)}</div>
+                    <div><strong>Date:</strong> ${esc(fToday)}</div>
+                </div>
+            </div>
+
+            <div class="pdf-summary">
+                <div class="pdf-card"><span>${esc(d.earn)}</span><b style="color:#1e40af;">₹${tE}</b></div>
+                <div class="pdf-card"><span>${esc(d.paid)}</span><b style="color:#b91c1c;">₹${tU}</b></div>
+                <div class="pdf-card"><span>${esc(d.bal)}</span><b style="color:#065f46;">${esc(balTxt)}</b></div>
+                <div class="pdf-card"><span>${esc(d.petrolWa)}</span><b style="color:#b45309;">₹${tK}</b></div>
+                <div class="pdf-card"><span>${esc(d.attLbl)}</span><b style="color:#6d28d9;">${esc(attClean)}</b></div>
+            </div>
+
+            <table class="pdf-table">
+                <thead>
+                    <tr>
+                        <th style="width:30px;">#</th>
+                        <th>${esc(d.head[0])}</th>
+                        <th>${esc(d.head[1])}</th>
+                        <th>${esc(d.head[2])}</th>
+                        <th>${esc(d.head[3])}</th>
+                        <th>${esc(d.head[4])}</th>
+                        <th>${esc(d.head[5])}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHtml}
+                    <tr class="pdf-total-row">
+                        <td colspan="3">${esc(d.totalRow)}</td>
+                        <td>${esc(attClean)}</td>
+                        <td>₹${tK}</td>
+                        <td>₹${tE}</td>
+                        <td>₹${tU}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="pdf-foot">
+                <span>X Digital Solution • Created by Pankaj Lohar</span>
+                <span>Contact: x.digital.solution.official@gmail.com</span>
+            </div>
+        `;
+
+        showToast(d.pdfToast);
+        setTimeout(() => {
+            try { window.print(); } catch(e) { showToast(d.pdfErr); }
+        }, 160);
+    }
+
+    function copyTextSafe(text) {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            ta.style.top = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            ta.setSelectionRange(0, text.length);
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            if(ok) return Promise.resolve(true);
+        } catch(e) {}
+        if(navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(text).then(() => true).catch(() => false);
+        }
+        return Promise.resolve(false);
+    }
+
+    function copyToExcel() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        const data = getFilteredSortedData();
+        if(!data.length) {
+            showToast(d.noData);
+            return;
+        }
+
+        const periodTxt = getPeriodText(d);
+        const workerName = document.getElementById('en').value.trim() || '-';
+        const workerCat = document.getElementById('ec').value;
+
+        const cleanCell = (v) => String(v).replace(/[\t\r\n]+/g, ' ').trim();
+        const lines = [];
+        lines.push(`${d.title} (${periodTxt})\t${d.nameLbl}: ${cleanCell(workerName)} (${cleanCell(workerCat)})`);
+        lines.push(`${d.head[0]}\t${d.head[1]}\t${d.head[2]}\t${d.head[3]} (₹)\t${d.head[4]} (₹)\t${d.head[5]} (₹)`);
+
+        let tE = 0, tU = 0, tA = 0, tK = 0;
+        data.forEach(r => {
+            const kVal = Number(r.bhada ?? r.petrol) || 0;
+            const eVal = Number(r.earn) || 0;
+            const pVal = Number(r.paid) || 0;
+            tK += kVal;
+            tE += eVal;
+            tU += pVal;
+            tA += getAttDays(r);
+            const fDate = r.date ? r.date.split('-').reverse().join('-') : '-';
+            const attTxt = getAttText(r, d);
+            lines.push(`${cleanCell(fDate)}\t${cleanCell(r.site || '-')}\t${cleanCell(attTxt)}\t${kVal}\t${eVal}\t${pVal}`);
+        });
+
+        const attClean = Number(tA.toFixed(2));
+        const bal = tE - tU;
+        lines.push(`${d.totalRow}\t\t${attClean} ${d.dayUnit}\t${tK}\t${tE}\t${tU}`);
+        lines.push(`${d.bal} (₹)\t${bal}`);
+
+        const tsv = lines.join('\n');
+        copyTextSafe(tsv).then((ok) => {
+            if(ok) {
+                showToast(d.excelCopied);
+            } else {
+                document.getElementById('copyPreview').value = tsv;
+                document.getElementById('copyModal').classList.add('open');
+            }
+        });
+    }
+
+    function manualCopyBtn() {
+        const l = document.getElementById('appLang').value;
+        const area = document.getElementById('copyPreview');
+        area.focus();
+        area.select();
+        area.setSelectionRange(0, area.value.length);
+        try {
+            if(document.execCommand('copy')) {
+                closeCopyModal();
+                showToast(LangData[l].excelCopied);
+            }
+        } catch(e) {}
+    }
+
+    function shareWA() {
+        const l = document.getElementById('appLang').value;
+        const d = LangData[l];
+        const periodTxt = getPeriodText(d);
+        const workerName = document.getElementById('en').value.trim() || '-';
+        const siteName = document.getElementById('es').value.trim() || '-';
+        const workerCat = document.getElementById('ec').value;
+        const text = `*${d.title} (${periodTxt})*\n*${d.nameLbl}:* ${workerName} (${workerCat})\n*${d.siteLbl}:* ${siteName}\n*${d.attLbl}:* ${document.getElementById('ta').innerText}\n*${d.petrolWa}:* ${document.getElementById('tk').innerText}\n*${d.earn}:* ${document.getElementById('te').innerText}\n*${d.paid}:* ${document.getElementById('tu').innerText}\n*${d.bal}:* ${document.getElementById('tb').innerText}`;
+        openUrl(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`);
+    }
+
+    function exportData() {
+        const payload = {
+            data: safeGetData(),
+            name: lsGet(SAVED_NAME_KEY) || "",
+            site: lsGet(SAVED_SITE_KEY) || "",
+            rate: lsGet(SAVED_RATE_KEY) || "",
+            catIdx: lsGet(SAVED_CAT_KEY) || "0"
+        };
+        const fToday = todayStr().split('-').reverse().join('-');
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `digital-attendance-book-backup-${fToday}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function importData(ev) {
+        const l = document.getElementById('appLang').value;
+        const file = ev.target.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const parsed = JSON.parse(e.target.result);
+                if(!parsed || !Array.isArray(parsed.data)) throw new Error("Invalid");
+                const validRows = parsed.data.filter(x => x && typeof x === 'object' && x.date).map((x, idx) => ({
+                    ...x,
+                    id: (x.id !== undefined && x.id !== null && x.id !== '') ? String(x.id) : (Date.now() + "_imp_" + idx)
+                }));
+                const existing = safeGetData();
+                const existingIds = new Set(existing.map(x => String(x.id)));
+                const newItems = validRows.filter(x => !existingIds.has(String(x.id)));
+                const merged = existing.concat(newItems);
+                lsSet(DATA_KEY, JSON.stringify(merged));
+
+                if(fbDb && currentUser && newItems.length > 0) {
+                    const batch = fbDb.batch();
+                    const colRef = fbDb.collection('users').doc(currentUser.uid).collection('entries');
+                    newItems.slice(0, 450).forEach(item => batch.set(colRef.doc(String(item.id)), item));
+                    batch.commit().catch(() => {});
+                }
+
+                if(parsed.name) { lsSet(SAVED_NAME_KEY, parsed.name); document.getElementById('en').value = parsed.name; }
+                if(parsed.site) { lsSet(SAVED_SITE_KEY, parsed.site); document.getElementById('es').value = parsed.site; }
+                if(parsed.rate && Number(parsed.rate) > 0) { lsSet(SAVED_RATE_KEY, parsed.rate); document.getElementById('er').value = parsed.rate; }
+                if(parsed.catIdx !== undefined) {
+                    const idx = Math.min(5, Math.max(0, Number(parsed.catIdx) || 0));
+                    lsSet(SAVED_CAT_KEY, idx);
+                    document.getElementById('ec').selectedIndex = idx;
+                }
+                saveProfileCloud();
+                render();
+                if(merged.length > 0 && document.getElementById('rows').innerText.includes(LangData[l].noData)) {
+                    document.getElementById('yearFilter').value = 'all';
+                    document.getElementById('monthFilter').value = 'all';
+                    lsSet(YEAR_KEY, 'all');
+                    lsSet(MONTH_KEY, 'all');
+                    render();
+                }
+                showToast(LangData[l].bkDone);
+            } catch(err) {
+                showToast(LangData[l].bkErr);
+            }
+            ev.target.value = "";
+        };
+        reader.readAsText(file);
+    }
+</script>
+</body>
+</html>
+```
