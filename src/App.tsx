@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  EmailAuthProvider,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
-  signOut,
   type Auth,
   type User,
 } from 'firebase/auth';
@@ -31,9 +33,7 @@ import {
   OperationType,
   handleFirestoreError,
   initFirebaseServices,
-  reinitFirebaseWithConfig,
   testConnection,
-  type CustomFirebaseConfig,
 } from './firebase';
 import { LangData, ThemePalettes } from './i18n';
 import type { AttendanceEntry, BackupPayload, LangCode, ThemeColor } from './types';
@@ -42,7 +42,6 @@ import {
   LANG_KEY,
   LAST_UID_KEY,
   MONTH_KEY,
-  REQ_KEY,
   SAVED_CAT_KEY,
   SAVED_NAME_KEY,
   SAVED_RATE_KEY,
@@ -50,16 +49,20 @@ import {
   THEME_KEY,
   WORKER_FILTER_KEY,
   YEAR_KEY,
+  clearSavedPin,
+  hasSavedPin,
   lsGet,
   lsSet,
   safeGetStoredData,
   sanitizeFirestoreDate,
   sanitizeFirestoreId,
+  savePinHash,
+  verifyPin,
 } from './utils/ledgerHelpers';
 import { getXdsLogoDataUrl } from './utils/xdsLogo';
-import { LockScreen } from './components/LockScreen';
+import { LockScreen, type LockMode } from './components/LockScreen';
 import { AttendanceLedger } from './components/AttendanceLedger';
-import { AboutModal, ConfirmModal, CopyExcelModal, FbConfigModal } from './components/Modals';
+import { AboutModal, ConfirmModal, CopyExcelModal } from './components/Modals';
 import { PrintSheet } from './components/PrintSheet';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
@@ -94,6 +97,8 @@ export default function App() {
   });
 
   const [unlocked, setUnlocked] = useState(false);
+  const [authInitializing, setAuthInitializing] = useState(true);
+  const [pinReady, setPinReady] = useState(false);
   const [entries, setEntries] = useState<AttendanceEntry[]>(() => safeGetStoredData());
 
   const [workerName, setWorkerName] = useState(() => lsGet(SAVED_NAME_KEY) || '');
@@ -113,20 +118,10 @@ export default function App() {
   const [monthFilter, setMonthFilter] = useState(() => lsGet(MONTH_KEY) || 'all');
   const [workerFilter, setWorkerFilter] = useState(() => lsGet(WORKER_FILTER_KEY) || 'all');
 
-  const [currentReq] = useState(() => {
-    let tempReq = lsGet(REQ_KEY);
-    if (!tempReq) {
-      tempReq = String(Math.floor(1000 + Math.random() * 8000));
-      lsSet(REQ_KEY, tempReq);
-    }
-    return tempReq;
-  });
-
   const [logoUrl, setLogoUrl] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  const [fbCfgOpen, setFbCfgOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [copyFallbackTsv, setCopyFallbackTsv] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<{ mode: 'del' | 'exit' | null; id?: string; info: string }>({
@@ -194,7 +189,6 @@ export default function App() {
         setAboutOpen(false);
         setConfirmState({ mode: null, info: '' });
         setCopyFallbackTsv(null);
-        setFbCfgOpen(false);
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -208,6 +202,7 @@ export default function App() {
       testConnection(db);
 
       const unsubAuth = onAuthStateChanged(auth, async (user) => {
+        setAuthInitializing(false);
         if (unsubEntriesRef.current) {
           unsubEntriesRef.current();
           unsubEntriesRef.current = null;
@@ -217,6 +212,8 @@ export default function App() {
           userProfileReadyUidRef.current = null;
           setCurrentUser(null);
           setNeedsEmailVerify(false);
+          setPinReady(false);
+          setUnlocked(false);
           return;
         }
 
@@ -224,12 +221,14 @@ export default function App() {
           userProfileReadyUidRef.current = null;
           setCurrentUser(user);
           setNeedsEmailVerify(true);
+          setPinReady(false);
+          setUnlocked(false);
           return;
         }
 
         setNeedsEmailVerify(false);
         setCurrentUser(user);
-        setUnlocked(true);
+        setPinReady(hasSavedPin(user.uid));
 
         const uid = user.uid;
         const userDocPath = `users/${uid}`;
@@ -344,26 +343,6 @@ export default function App() {
     };
   }, [attachFirebaseServices]);
 
-  const handleSaveCustomFbConfig = async (cfg: CustomFirebaseConfig) => {
-    if (unsubEntriesRef.current) {
-      unsubEntriesRef.current();
-      unsubEntriesRef.current = null;
-    }
-    const { auth, db } = await reinitFirebaseWithConfig(cfg);
-    attachFirebaseServices(auth, db);
-    showToast(d.fbCfgSaved);
-  };
-
-  const handleResetFbConfig = async () => {
-    if (unsubEntriesRef.current) {
-      unsubEntriesRef.current();
-      unsubEntriesRef.current = null;
-    }
-    const { auth, db } = await reinitFirebaseWithConfig(null);
-    attachFirebaseServices(auth, db);
-    showToast(d.fbCfgCleared);
-  };
-
   const formatAuthError = (err: unknown): string => {
     const code = (err as { code?: string })?.code || '';
     if (code === 'auth/operation-not-allowed') return d.fbEmailAuthDisabled;
@@ -372,7 +351,7 @@ export default function App() {
       return d.fbUnauthorizedDomain.replace('{host}', host || 'this domain');
     }
     if (code === 'auth/popup-blocked') return d.fbPopupBlocked;
-    const msg = err instanceof Error ? err.message : d.loginErr;
+    const msg = err instanceof Error ? err.message : d.fbNeedConfig;
     return d.fbErrPrefix + msg;
   };
 
@@ -383,7 +362,8 @@ export default function App() {
     }
     try {
       const provider = new GoogleAuthProvider();
-      await signInWithPopup(fbAuth, provider);
+      const cred = await signInWithPopup(fbAuth, provider);
+      setPinReady(hasSavedPin(cred.user.uid));
     } catch (err: unknown) {
       showToast(formatAuthError(err));
     }
@@ -405,9 +385,77 @@ export default function App() {
       if (!cred.user.emailVerified) {
         setNeedsEmailVerify(true);
         showToast(d.fbVerifyNeeded);
+      } else {
+        setPinReady(hasSavedPin(cred.user.uid));
       }
     } catch (err) {
       showToast(formatAuthError(err));
+    }
+  };
+
+  const handleSaveNewPin = async (pin: string) => {
+    if (!currentUser) return;
+    await savePinHash(currentUser.uid, pin);
+    setPinReady(true);
+    setUnlocked(true);
+    showToast(d.pinSaved);
+  };
+
+  const handleVerifyPin = async (pin: string): Promise<boolean> => {
+    if (!currentUser) return false;
+    const ok = await verifyPin(currentUser.uid, pin);
+    if (ok) {
+      setUnlocked(true);
+    }
+    return ok;
+  };
+
+  const handleVerifyGoogleForPinReset = async (): Promise<boolean> => {
+    if (!fbAuth?.currentUser) return false;
+    try {
+      const provider = new GoogleAuthProvider();
+      if (fbAuth.currentUser.email) {
+        provider.setCustomParameters({ login_hint: fbAuth.currentUser.email });
+      }
+      await reauthenticateWithPopup(fbAuth.currentUser, provider);
+      clearSavedPin(fbAuth.currentUser.uid);
+      setPinReady(false);
+      return true;
+    } catch (err) {
+      showToast(formatAuthError(err));
+      return false;
+    }
+  };
+
+  const handleVerifyPasswordForPinReset = async (accountPass: string): Promise<boolean> => {
+    if (!fbAuth?.currentUser || !fbAuth.currentUser.email) return false;
+    try {
+      const cred = EmailAuthProvider.credential(fbAuth.currentUser.email, accountPass.trim());
+      await reauthenticateWithCredential(fbAuth.currentUser, cred);
+      clearSavedPin(fbAuth.currentUser.uid);
+      setPinReady(false);
+      return true;
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        showToast(d.pinResetWrongAccPass);
+      } else {
+        showToast(formatAuthError(err));
+      }
+      return false;
+    }
+  };
+
+  const handleExitApp = () => {
+    setConfirmState({ mode: null, info: '' });
+    setAboutOpen(false);
+    setCopyFallbackTsv(null);
+    setUnlocked(false);
+    showToast(d.exited);
+    try {
+      window.close();
+    } catch {
+      // Browser tab may block programmatic close; stays safely locked on PIN screen
     }
   };
 
@@ -459,8 +507,6 @@ export default function App() {
       showToast(formatAuthError(err));
     }
   };
-
-  const isCloudSynced = Boolean(fbDb && currentUser && currentUser.emailVerified);
 
   const ensureUserProfileDoc = useCallback(
     async (db: Firestore, user: User) => {
@@ -686,22 +732,7 @@ export default function App() {
       }
       showToast(d.deleted);
     } else if (confirmState.mode === 'exit') {
-      setConfirmState({ mode: null, info: '' });
-      setAboutOpen(false);
-      setCopyFallbackTsv(null);
-      setFbCfgOpen(false);
-      userProfileReadyUidRef.current = null;
-      setNeedsEmailVerify(false);
-      if (unsubEntriesRef.current) {
-        unsubEntriesRef.current();
-        unsubEntriesRef.current = null;
-      }
-      if (fbAuth?.currentUser) {
-        await signOut(fbAuth).catch(() => undefined);
-      }
-      setCurrentUser(null);
-      setUnlocked(false);
-      showToast(d.exited);
+      handleExitApp();
     }
   };
 
@@ -724,24 +755,63 @@ export default function App() {
     return monthFilter === 'all' ? yrTxt : `${moName} ${yrTxt}`;
   }, [yearFilter, monthFilter, d]);
 
+  const lockMode: LockMode =
+    !currentUser || !currentUser.emailVerified
+      ? 'login'
+      : !pinReady
+        ? 'pin-setup'
+        : 'pin-unlock';
+
+  const hasGoogleProvider = Boolean(
+    currentUser?.providerData.some((p) => p.providerId === 'google.com')
+  );
+  const hasPasswordProvider = Boolean(
+    currentUser?.providerData.some((p) => p.providerId === 'password')
+  );
+
   return (
     <>
       <div id="appRoot">
-        {!unlocked ? (
+        {authInitializing ? (
+          <div
+            className="h-dvh overflow-y-auto flex items-center justify-center p-4"
+            style={{ background: 'linear-gradient(155deg, var(--p), #0f172a)' }}
+          >
+            <div
+              className="w-full max-w-[300px] rounded-2xl p-6 text-center shadow-2xl border-2 space-y-2.5"
+              style={{ backgroundColor: 'var(--in)', color: 'var(--t)', borderColor: 'var(--bd)' }}
+            >
+              {logoUrl && (
+                <img
+                  src={logoUrl}
+                  alt="XDS"
+                  className="w-14 h-14 mx-auto rounded-xl border-[1.5px] bg-white object-contain shadow animate-pulse"
+                  style={{ borderColor: 'var(--bd)' }}
+                />
+              )}
+              <h1 className="font-display text-lg font-extrabold leading-tight">{d.title}</h1>
+              <p className="text-[11px] font-semibold opacity-75">{d.tagline}</p>
+            </div>
+          </div>
+        ) : !unlocked ? (
           <LockScreen
+            mode={lockMode}
             lang={lang}
             onChangeLang={setLang}
             logoUrl={logoUrl}
-            fbReady={Boolean(fbAuth && fbDb)}
-            currentReq={currentReq}
+            userEmail={currentUser?.email || ''}
+            hasGoogleProvider={hasGoogleProvider}
+            hasPasswordProvider={hasPasswordProvider}
             needsEmailVerify={needsEmailVerify}
             onResendVerification={handleResendVerification}
             onGoogleLogin={handleGoogleLogin}
             onEmailLogin={handleEmailLogin}
             onEmailRegister={handleEmailRegister}
             onForgotPassword={handleForgotPassword}
-            onUnlockOffline={() => setUnlocked(true)}
-            onOpenFbConfig={() => setFbCfgOpen(true)}
+            onSaveNewPin={handleSaveNewPin}
+            onVerifyPin={handleVerifyPin}
+            onVerifyGoogleForPinReset={handleVerifyGoogleForPinReset}
+            onVerifyPasswordForPinReset={handleVerifyPasswordForPinReset}
             onShowToast={showToast}
           />
         ) : (
@@ -751,7 +821,6 @@ export default function App() {
             theme={theme}
             onChangeTheme={setTheme}
             logoUrl={logoUrl}
-            isCloudSynced={isCloudSynced}
             entries={entries}
             workerName={workerName}
             setWorkerName={setWorkerName}
@@ -778,15 +847,6 @@ export default function App() {
             onShowToast={showToast}
           />
         )}
-
-        <FbConfigModal
-          open={fbCfgOpen}
-          onClose={() => setFbCfgOpen(false)}
-          d={d}
-          onSaveConfig={handleSaveCustomFbConfig}
-          onResetConfig={handleResetFbConfig}
-          onShowToast={showToast}
-        />
 
         <ConfirmModal
           mode={confirmState.mode}

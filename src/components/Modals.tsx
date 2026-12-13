@@ -1,101 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { LogOut, Mail, Trash2 } from 'lucide-react';
 import type { LangDict } from '../i18n';
-import { getResolvedConfig, parseFirebaseConfigText, type CustomFirebaseConfig } from '../firebase';
 import { copyTextSafe } from '../utils/ledgerHelpers';
-
-interface FbConfigModalProps {
-  open: boolean;
-  onClose: () => void;
-  d: LangDict;
-  onSaveConfig: (cfg: CustomFirebaseConfig) => Promise<void>;
-  onResetConfig: () => Promise<void>;
-  onShowToast: (msg: string) => void;
-}
-
-export const FbConfigModal: React.FC<FbConfigModalProps> = ({
-  open,
-  onClose,
-  d,
-  onSaveConfig,
-  onResetConfig,
-  onShowToast,
-}) => {
-  const [rawText, setRawText] = useState('');
-
-  useEffect(() => {
-    if (open) {
-      const { config, isCustom } = getResolvedConfig();
-      setRawText(isCustom ? JSON.stringify(config, null, 2) : '');
-    }
-  }, [open]);
-
-  if (!open) return null;
-
-  const handleSave = async () => {
-    const parsed = parseFirebaseConfigText(rawText);
-    if (!parsed) {
-      onShowToast(d.fbCfgInvalid);
-      return;
-    }
-    await onSaveConfig(parsed);
-    onClose();
-  };
-
-  const handleReset = async () => {
-    await onResetConfig();
-    setRawText('');
-    onClose();
-  };
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        className="w-full max-w-[390px] rounded-2xl p-4 border-2 shadow-2xl"
-        style={{ backgroundColor: 'var(--in)', color: 'var(--t)', borderColor: 'var(--bd)' }}
-      >
-        <h3 className="font-display text-base font-extrabold mb-1">{d.fbCfgTitle}</h3>
-        <p className="text-xs opacity-85 mb-2.5 leading-relaxed">{d.fbCfgHint}</p>
-        <textarea
-          value={rawText}
-          onChange={(e) => setRawText(e.target.value)}
-          placeholder={`const firebaseConfig = {\n  apiKey: "AIza...",\n  authDomain: "...",\n  projectId: "...",\n  appId: "..."\n};`}
-          className="w-full h-32 p-2.5 rounded-lg border-[1.5px] font-mono text-xs mb-3 resize-none outline-none"
-          style={{ backgroundColor: 'var(--c)', color: 'var(--t)', borderColor: 'var(--bd)' }}
-        />
-        <div className="grid grid-cols-2 gap-2 mb-2">
-          <button
-            type="button"
-            onClick={handleSave}
-            className="h-10 rounded-lg border-[1.5px] font-bold text-xs text-white cursor-pointer whitespace-nowrap"
-            style={{ backgroundColor: 'var(--p)', borderColor: 'var(--bd)' }}
-          >
-            {d.fbCfgSave}
-          </button>
-          <button
-            type="button"
-            onClick={handleReset}
-            className="h-10 rounded-lg border-[1.5px] font-bold text-xs text-white bg-red-600 hover:bg-red-700 cursor-pointer whitespace-nowrap"
-            style={{ borderColor: 'var(--bd)' }}
-          >
-            {d.fbCfgClear}
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-full h-10 rounded-lg border-[1.5px] font-bold text-xs cursor-pointer whitespace-nowrap"
-          style={{ backgroundColor: 'var(--d)', color: 'var(--t)', borderColor: 'var(--bd)' }}
-        >
-          {d.closeWord}
-        </button>
-      </div>
-    </div>
-  );
-};
 
 interface ConfirmModalProps {
   mode: 'del' | 'exit' | null;
@@ -107,6 +13,10 @@ interface ConfirmModalProps {
 
 export const ConfirmModal: React.FC<ConfirmModalProps> = ({ mode, info, d, onCancel, onConfirm }) => {
   if (!mode) return null;
+
+  const title = mode === 'del' ? d.delQ : d.exitQ;
+  const sub = mode === 'del' ? info : d.exitSub;
+  const yesLabel = mode === 'del' ? d.yesBtn : d.exitYes;
 
   return (
     <div
@@ -120,10 +30,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({ mode, info, d, onCan
         <div className="w-11 h-11 mx-auto mb-3 rounded-full bg-red-500/15 flex items-center justify-center text-red-600 border-[1.5px]" style={{ borderColor: 'var(--bd)' }}>
           {mode === 'del' ? <Trash2 className="w-5 h-5" /> : <LogOut className="w-5 h-5" />}
         </div>
-        <h3 className="font-display text-sm font-extrabold mb-1">
-          {mode === 'del' ? d.delQ : d.exitQ}
-        </h3>
-        <p className="text-xs opacity-80 mb-4 font-semibold">{mode === 'del' ? info : d.exitSub}</p>
+        <h3 className="font-display text-sm font-extrabold mb-1">{title}</h3>
+        <p className="text-xs opacity-80 mb-4 font-semibold">{sub}</p>
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -139,7 +47,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({ mode, info, d, onCan
             className="h-10 rounded-lg border-[1.5px] font-bold text-xs text-white bg-red-600 hover:bg-red-700 cursor-pointer whitespace-nowrap"
             style={{ borderColor: 'var(--bd)' }}
           >
-            {mode === 'del' ? d.yesBtn : d.exitYes}
+            {yesLabel}
           </button>
         </div>
       </div>
@@ -264,7 +172,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, logoUrl }
             </div>
             <div className="p-2.5 rounded-lg border-[1.5px]" style={{ backgroundColor: 'var(--d)', borderColor: 'var(--bd)' }}>
               <span className="block text-[10px] font-bold opacity-75">Data Architecture</span>
-              <b className="block text-xs font-extrabold mt-0.5">Firebase Cloud + Local</b>
+              <b className="block text-xs font-extrabold mt-0.5">Encrypted Cloud Sync</b>
             </div>
           </div>
 
@@ -282,10 +190,9 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, logoUrl }
           <div className="p-3 rounded-lg border-[1.5px]" style={{ backgroundColor: 'var(--c)', borderColor: 'var(--bd)' }}>
             <h4 className="text-xs font-extrabold mb-1">Privacy Policy &amp; Data Security</h4>
             <p className="text-xs leading-relaxed opacity-90">
-              When Cloud Login is enabled, your account credentials and records are securely authenticated and stored
-              in your private Google Firebase Firestore user space, inaccessible to other users. In Offline Mode,
-              records remain locally inside your device browser. Users retain full ownership of their records and can
-              export JSON backups anytime.
+              Your account credentials and ledger records are securely authenticated and stored privately inside your
+              personal cloud account space, inaccessible to other users. Users retain full ownership of their records
+              and can export JSON backups anytime.
             </p>
           </div>
 

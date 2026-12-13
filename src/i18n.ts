@@ -14,8 +14,7 @@ export const ThemePalettes: Record<ThemeColor, ThemePalette> = {
 export interface LangDict {
   title: string;
   tagline: string;
-  tabCloud: string;
-  tabOff: string;
+  loginSub: string;
   googleSignIn: string;
   orDivider: string;
   fbEmailPh: string;
@@ -23,18 +22,6 @@ export interface LangDict {
   fbLogin: string;
   fbReg: string;
   fbForgot: string;
-  fbReady: string;
-  fbNotReady: string;
-  fbSyncOn: string;
-  fbSyncOff: string;
-  fbCfgBtn: string;
-  fbCfgTitle: string;
-  fbCfgHint: string;
-  fbCfgSave: string;
-  fbCfgClear: string;
-  fbCfgSaved: string;
-  fbCfgInvalid: string;
-  fbCfgCleared: string;
   fbNeedConfig: string;
   fbFillBoth: string;
   fbNeedEmail: string;
@@ -47,19 +34,32 @@ export interface LangDict {
   fbUnauthorizedDomain: string;
   fbPopupBlocked: string;
   fbErrPrefix: string;
-  lockLbl: string;
-  login: string;
-  wa: string;
-  setup: string;
-  setupSub: string;
-  passSave: string;
-  passErr: string;
-  loginErr: string;
   exitBtn: string;
   exitQ: string;
   exitSub: string;
   exitYes: string;
   exited: string;
+  exitedHint: string;
+  reopenBtn: string;
+  pinSetupTitle: string;
+  pinSetupSub: string;
+  pinNewPh: string;
+  pinConfirmPh: string;
+  pinSaveBtn: string;
+  pinNeed4Digits: string;
+  pinMismatch: string;
+  pinSaved: string;
+  pinUnlockTitle: string;
+  pinUnlockBtn: string;
+  pinWrongErr: string;
+  pinForgotBtn: string;
+  pinResetGoogleHint: string;
+  pinResetGoogleBtn: string;
+  pinResetEmailHint: string;
+  pinResetAccountPassPh: string;
+  pinResetVerifyBtn: string;
+  pinResetWrongAccPass: string;
+  backToPinBtn: string;
   excelBtn: string;
   pdfBtn: string;
   pdfToast: string;
@@ -119,8 +119,7 @@ export const LangData: Record<LangCode, LangDict> = {
   hi: {
     title: 'डिजिटल अटेंडेंस बुक',
     tagline: 'X डिजिटल सॉल्यूशन • क्रिएटेड बाय पंकज लोहार',
-    tabCloud: 'Cloud Login',
-    tabOff: 'Offline Lock',
+    loginSub: 'अपने खाते में साइन इन करें',
     googleSignIn: 'Google से लॉगिन करें',
     orDivider: 'या Email से',
     fbEmailPh: 'Email ID डालें',
@@ -128,43 +127,44 @@ export const LangData: Record<LangCode, LangDict> = {
     fbLogin: 'लॉगिन करें',
     fbReg: 'नया अकाउंट',
     fbForgot: 'पासवर्ड भूल गए?',
-    fbReady: 'Firebase Ready',
-    fbNotReady: 'Offline / Config जोड़ें',
-    fbSyncOn: 'Cloud Sync',
-    fbSyncOff: 'Offline',
-    fbCfgBtn: 'Firebase Config जोड़ें / बदलें',
-    fbCfgTitle: 'Firebase कनेक्ट करें',
-    fbCfgHint: 'अपना कस्टम firebaseConfig यहाँ Paste करें (खाली छोड़ने या Reset करने पर बिल्ट-इन क्लाउड चालू रहेगा):',
-    fbCfgSave: 'कनेक्ट व सेव करें',
-    fbCfgClear: 'डिफ़ॉल्ट पर लौटें',
-    fbCfgSaved: 'Firebase सफलतापूर्वक कनेक्ट हो गया!',
-    fbCfgInvalid: 'सही firebaseConfig डालें (apiKey और projectId ज़रूरी है)',
-    fbCfgCleared: 'बिल्ट-इन Firebase पर वापस आ गए!',
-    fbNeedConfig: "पहले 'Firebase Config जोड़ें' दबाकर Config डालें या Offline Lock चुनें!",
+    fbNeedConfig: 'कनेक्शन तैयार हो रहा है — कृपया दोबारा कोशिश करें।',
     fbFillBoth: 'कृपया Email और Password दोनों डालें!',
     fbNeedEmail: 'कृपया पहले ऊपर अपना Email लिखें!',
     fbResetSent: 'पासवर्ड रीसेट लिंक आपके Email पर भेज दिया गया है!',
-    fbRegDone: 'नया Cloud अकाउंट बन गया! कृपया Email वेरिफाई करें।',
+    fbRegDone: 'नया अकाउंट बन गया! कृपया Email वेरिफाई करें।',
     fbVerifyNeeded: 'कृपया अपने Email पर आया वेरिफिकेशन लिंक कन्फर्म करें, फिर लॉगिन करें।',
     fbResendVerify: 'वेरिफिकेशन Email फिर भेजें',
     fbVerifySent: 'वेरिफिकेशन लिंक आपके Email पर भेज दिया गया है!',
-    fbEmailAuthDisabled: 'Email/Password लॉगिन Firebase Console में चालू नहीं है — Google से लॉगिन करें या Firebase Console में Email/Password ऑन करें।',
-    fbUnauthorizedDomain: 'यह वेबसाइट लिंक ({host}) Firebase Authorized domains में जुड़ा नहीं है। Firebase Console → Authentication → Settings → Authorized domains में इसे जोड़ें।',
+    fbEmailAuthDisabled: 'Email/Password लॉगिन अभी उपलब्ध नहीं है — कृपया Google से लॉगिन करें।',
+    fbUnauthorizedDomain: 'यह वेबसाइट डोमेन ({host}) लॉगिन के लिए अधिकृत नहीं है। कृपया एडमिन सेटिंग्स में इसे जोड़ें।',
     fbPopupBlocked: 'ब्राउज़र ने लॉगिन पॉप-अप रोक दिया — कृपया पॉप-अप की अनुमति दें या दोबारा कोशिश करें।',
     fbErrPrefix: 'त्रुटि: ',
-    lockLbl: 'पासवर्ड या कोड डालें:',
-    login: 'लॉगिन करें',
-    wa: 'WhatsApp से कोड लें',
-    setup: 'नया पासवर्ड बनाएँ',
-    setupSub: 'कम से कम 4 अंक या अक्षर लिखें',
-    passSave: 'पासवर्ड सेव करें',
-    passErr: 'कम से कम 4 अंकों का पासवर्ड डालें!',
-    loginErr: 'गलत पासवर्ड या कोड!',
     exitBtn: 'बाहर निकलें (Exit)',
     exitQ: 'क्या आप एप्लीकेशन से बाहर जाना चाहते हैं?',
     exitSub: 'आपका सारा हिसाब सुरक्षित सेव है।',
     exitYes: 'हाँ, बाहर जाएं',
-    exited: 'एप्लीकेशन से बाहर आ गए!',
+    exited: 'आप एप्लीकेशन से सुरक्षित बाहर आ गए हैं!',
+    exitedHint: 'आपका हिसाब सुरक्षित सेव है। अब आप यह ऐप/टैब बंद कर सकते हैं।',
+    reopenBtn: 'डायरी वापस खोलें',
+    pinSetupTitle: '4 अंकों का पासवर्ड बनाएं',
+    pinSetupSub: 'ऐप सुरक्षित खोलने के लिए अपना 4 अंकों का PIN सेट करें',
+    pinNewPh: 'नया 4 अंकों का PIN लिखें',
+    pinConfirmPh: 'दोबारा वही 4 अंक लिखें',
+    pinSaveBtn: 'पासवर्ड सेव करें',
+    pinNeed4Digits: 'कृपया सही 4 अंकों (0-9) का पासवर्ड लिखें!',
+    pinMismatch: 'दोनों पासवर्ड एक जैसे नहीं हैं — कृपया दोबारा जांचें!',
+    pinSaved: '4 अंकों का पासवर्ड सेट हो गया!',
+    pinUnlockTitle: '4 अंकों का पासवर्ड डालें',
+    pinUnlockBtn: 'डायरी खोलें',
+    pinWrongErr: 'गलत पासवर्ड! कृपया सही 4 अंक डालें।',
+    pinForgotBtn: 'पासवर्ड भूल गए?',
+    pinResetGoogleHint: 'नया 4 अंकों का पासवर्ड बनाने के लिए अपने Google अकाउंट से वेरिफाई करें।',
+    pinResetGoogleBtn: 'Google से वेरिफाई करें',
+    pinResetEmailHint: 'नया 4 अंकों का पासवर्ड बनाने के लिए अपना Email लॉगिन पासवर्ड डालें:',
+    pinResetAccountPassPh: 'अकाउंट लॉगिन पासवर्ड डालें',
+    pinResetVerifyBtn: 'वेरिफाई करके नया PIN बनाएं',
+    pinResetWrongAccPass: 'अकाउंट पासवर्ड गलत है — कृपया सही पासवर्ड डालें।',
+    backToPinBtn: 'वापस PIN स्क्रीन पर जाएं',
     excelBtn: 'Copy Excel',
     pdfBtn: 'Save PDF',
     pdfToast: "प्रिंट स्क्रीन में 'Save as PDF' चुनकर सेव करें",
@@ -216,7 +216,7 @@ export const LangData: Record<LangCode, LangDict> = {
     installApp: 'ऐप इंस्टॉल',
     iosTitle: 'iPhone / iPad पर इंस्टॉल करें',
     iosSteps: '1. Safari में नीचे Share बटन दबाएं।\n2. नीचे स्क्रॉल करके Add to Home Screen चुनें।',
-    offlineBanner: 'ऑफ़लाइन मोड — सेव किया गया डेटा चल रहा है',
+    offlineBanner: 'इंटरनेट कनेक्शन बंद है — नेट आते ही डेटा सिंक होगा',
     themes: [
       ['#054d44', 'हरा'],
       ['#1e3a8a', 'ब्लू'],
@@ -231,8 +231,7 @@ export const LangData: Record<LangCode, LangDict> = {
   gu: {
     title: 'ડિજિટલ અટેન્ડન્સ બુક',
     tagline: 'X ડિજિટલ સોલ્યુશન • ક્રિએટેડ બાય પંકજ લોહાર',
-    tabCloud: 'Cloud Login',
-    tabOff: 'Offline Lock',
+    loginSub: 'તમારા એકાઉન્ટમાં સાઇન ઇન કરો',
     googleSignIn: 'Google થી લોગિન કરો',
     orDivider: 'અથવા Email થી',
     fbEmailPh: 'Email ID લખો',
@@ -240,43 +239,44 @@ export const LangData: Record<LangCode, LangDict> = {
     fbLogin: 'લોગિન કરો',
     fbReg: 'નવું એકાઉન્ટ',
     fbForgot: 'પાસવર્ડ ભૂલી ગયા?',
-    fbReady: 'Firebase Ready',
-    fbNotReady: 'Offline / Config ઉમેરો',
-    fbSyncOn: 'Cloud Sync',
-    fbSyncOff: 'Offline',
-    fbCfgBtn: 'Firebase Config ઉમેરો / બદલો',
-    fbCfgTitle: 'Firebase કનેક્ટ કરો',
-    fbCfgHint: 'તમારો કસ્ટમ firebaseConfig અહીં Paste કરો (Reset કરવાથી બિલ્ટ-ઇન ક્લાઉડ ચાલુ રહેશે):',
-    fbCfgSave: 'કનેક્ટ અને સેવ કરો',
-    fbCfgClear: 'ડિફોલ્ટ પર જાઓ',
-    fbCfgSaved: 'Firebase સફળતાપૂર્વક કનેક્ટ થઈ ગયું!',
-    fbCfgInvalid: 'સાચો firebaseConfig નાખો (apiKey અને projectId જરૂરી છે)',
-    fbCfgCleared: 'ડિફોલ્ટ Firebase પર પાછા આવ્યા!',
-    fbNeedConfig: "પહેલા 'Firebase Config ઉમેરો' પર ક્લિક કરીને Config નાખો અથવા Offline Lock વાપરો!",
+    fbNeedConfig: 'કનેક્શન તૈયાર થઈ રહ્યું છે — કૃપા કરીને ફરી પ્રયાસ કરો.',
     fbFillBoth: 'કૃપા કરીને Email અને Password બંને લખો!',
     fbNeedEmail: 'કૃપા કરીને પહેલા Email લખો!',
     fbResetSent: 'પાસવર્ડ રીસેટ લિંક તમારા Email પર મોકલી છે!',
-    fbRegDone: 'નવું Cloud એકાઉન્ટ બની ગયું! કૃપા કરીને Email વેરિફાય કરો.',
+    fbRegDone: 'નવું એકાઉન્ટ બની ગયું! કૃપા કરીને Email વેરિફાય કરો.',
     fbVerifyNeeded: 'કૃપા કરીને તમારા Email પર આવેલ વેરિફિકેશન લિંક કન્ફર્મ કરો.',
     fbResendVerify: 'વેરિફિકેશન Email ફરી મોકલો',
     fbVerifySent: 'વેરિફિકેશન લિંક તમારા Email પર મોકલી છે!',
-    fbEmailAuthDisabled: 'Firebase Console માં Email/Password ચાલુ નથી — Google થી લોગિન કરો અથવા Console માં Email/Password ચાલુ કરો.',
-    fbUnauthorizedDomain: 'આ વેબસાઇટ ડોમેન ({host}) Firebase Authorized domains માં ઉમેરેલ નથી. Firebase Console → Authentication → Settings → Authorized domains માં ઉમેરો.',
+    fbEmailAuthDisabled: 'Email/Password લોગિન હાલમાં ઉપલબ્ધ નથી — કૃપા કરીને Google થી લોગિન કરો.',
+    fbUnauthorizedDomain: 'આ વેબસાઇટ ડોમેન ({host}) લોગિન માટે અધિકૃત નથી. કૃપા કરીને એડમિન સેટિંગ્સમાં ઉમેરો.',
     fbPopupBlocked: 'બ્રાઉઝરે લોગિન પોપ-અપ રોક્યું છે — કૃપા કરીને પોપ-અપ પરવાનગી આપો અને ફરી પ્રયાસ કરો.',
     fbErrPrefix: 'ભૂલ: ',
-    lockLbl: 'પાસવર્ડ અથવા કોડ લખો:',
-    login: 'લોગિન કરો',
-    wa: 'WhatsApp થી કોડ લો',
-    setup: 'નવો પાસવર્ડ બનાવો',
-    setupSub: 'ઓછામાં ઓછા 4 અંક કે અક્ષર લખો',
-    passSave: 'પાસવર્ડ સેવ કરો',
-    passErr: 'ઓછામાં ઓછા 4 અંકનો પાસવર્ડ નાખો!',
-    loginErr: 'ખોટો પાસવર્ડ અથવા કોડ!',
     exitBtn: 'બહાર નીકળો (Exit)',
     exitQ: 'શું તમે એપ્લિકેશનમાંથી બહાર જવા માંગો છો?',
     exitSub: 'તમારો બધો હિસાબ સુરક્ષિત સેવ છે.',
     exitYes: 'હા, બહાર જાઓ',
-    exited: 'એપ્લિકેશનમાંથી બહાર આવી ગયા!',
+    exited: 'તમે એપ્લિકેશનમાંથી સુરક્ષિત બહાર આવી ગયા છો!',
+    exitedHint: 'તમારો બધો હિસાબ સુરક્ષિત સેવ છે. હવે તમે આ એપ/ટેબ બંધ કરી શકો છો.',
+    reopenBtn: 'ડાયરી ફરી ખોલો',
+    pinSetupTitle: '4 અંકનો પાસવર્ડ બનાવો',
+    pinSetupSub: 'એપ સુરક્ષિત ખોલવા માટે તમારો 4 અંકનો PIN સેટ કરો',
+    pinNewPh: 'નવો 4 અંકનો PIN લખો',
+    pinConfirmPh: 'ફરીથી તે જ 4 અંક લખો',
+    pinSaveBtn: 'પાસવર્ડ સેવ કરો',
+    pinNeed4Digits: 'કૃપા કરીને સાચો 4 અંક (0-9) નો પાસવર્ડ લખો!',
+    pinMismatch: 'બંને પાસવર્ડ સરખા નથી — કૃપા કરીને ફરી તપાસો!',
+    pinSaved: '4 અંકનો પાસવર્ડ સેટ થઈ ગયો!',
+    pinUnlockTitle: '4 અંકનો પાસવર્ડ નાખો',
+    pinUnlockBtn: 'ડાયરી ખોલો',
+    pinWrongErr: 'ખોટો પાસવર્ડ! કૃપા કરીને સાચા 4 અંક નાખો.',
+    pinForgotBtn: 'પાસવર્ડ ભૂલી ગયા?',
+    pinResetGoogleHint: 'નવો 4 અંકનો પાસવર્ડ બનાવવા માટે તમારા Google એકાઉન્ટથી વેરિફાય કરો.',
+    pinResetGoogleBtn: 'Google થી વેરિફાય કરો',
+    pinResetEmailHint: 'નવો 4 અંકનો પાસવર્ડ બનાવવા માટે તમારો Email લોગિન પાસવર્ડ નાખો:',
+    pinResetAccountPassPh: 'એકાઉન્ટ લોગિન પાસવર્ડ નાખો',
+    pinResetVerifyBtn: 'વેરિફાય કરીને નવો PIN બનાવો',
+    pinResetWrongAccPass: 'એકાઉન્ટ પાસવર્ડ ખોટો છે — કૃપા કરીને સાચો પાસવર્ડ નાખો.',
+    backToPinBtn: 'પાછા PIN સ્ક્રીન પર જાઓ',
     excelBtn: 'Copy Excel',
     pdfBtn: 'Save PDF',
     pdfToast: "પ્રિન્ટ સ્ક્રીનમાં 'Save as PDF' પસંદ કરીને સેવ કરો",
@@ -328,7 +328,7 @@ export const LangData: Record<LangCode, LangDict> = {
     installApp: 'એપ ઇન્સ્ટોલ',
     iosTitle: 'iPhone / iPad પર ઇન્સ્ટોલ કરો',
     iosSteps: '1. Safari માં નીચે Share બટન દબાવો.\n2. નીચે જઈને Add to Home Screen પસંદ કરો.',
-    offlineBanner: 'ઓફલાઇન મોડ — સેવ કરેલો ડેટા ચાલુ છે',
+    offlineBanner: 'ઇન્ટરનેટ બંધ છે — નેટ આવતાં જ ડેટા સિंक થશે',
     themes: [
       ['#054d44', 'લીલો'],
       ['#1e3a8a', 'બ્લુ'],
@@ -343,8 +343,7 @@ export const LangData: Record<LangCode, LangDict> = {
   en: {
     title: 'Digital Attendance Book',
     tagline: 'X Digital Solution • Created by Pankaj Lohar',
-    tabCloud: 'Cloud Login',
-    tabOff: 'Offline Lock',
+    loginSub: 'Sign in to access your ledger',
     googleSignIn: 'Continue with Google',
     orDivider: 'or with Email',
     fbEmailPh: 'Enter Email ID',
@@ -352,43 +351,44 @@ export const LangData: Record<LangCode, LangDict> = {
     fbLogin: 'Login',
     fbReg: 'New Account',
     fbForgot: 'Forgot Password?',
-    fbReady: 'Firebase Ready',
-    fbNotReady: 'Offline / Add Config',
-    fbSyncOn: 'Cloud Sync',
-    fbSyncOff: 'Offline',
-    fbCfgBtn: 'Add / Edit Firebase Config',
-    fbCfgTitle: 'Connect Firebase',
-    fbCfgHint: 'Paste a custom firebaseConfig below (or reset to use the built-in cloud database):',
-    fbCfgSave: 'Connect & Save',
-    fbCfgClear: 'Use Default',
-    fbCfgSaved: 'Firebase connected successfully!',
-    fbCfgInvalid: 'Invalid config! apiKey and projectId are required.',
-    fbCfgCleared: 'Restored built-in Firebase configuration!',
-    fbNeedConfig: "Tap 'Add / Edit Firebase Config' first or use Offline Lock!",
+    fbNeedConfig: 'Connecting to cloud service — please try again.',
     fbFillBoth: 'Please enter both Email and Password!',
     fbNeedEmail: 'Please enter your Email first!',
     fbResetSent: 'Password reset link sent to your Email!',
-    fbRegDone: 'Cloud account created! Please verify your email.',
-    fbVerifyNeeded: 'Please verify your email via the link sent to your inbox before syncing.',
+    fbRegDone: 'Account created! Please verify your email.',
+    fbVerifyNeeded: 'Please verify your email via the link sent to your inbox before continuing.',
     fbResendVerify: 'Resend verification email',
     fbVerifySent: 'Verification email sent!',
-    fbEmailAuthDisabled: 'Email/Password sign-in is disabled in Firebase Console. Use Google Login or enable Email/Password in Console.',
-    fbUnauthorizedDomain: 'Domain ({host}) is not authorized in Firebase. Add it under Firebase Console → Authentication → Settings → Authorized domains.',
+    fbEmailAuthDisabled: 'Email/Password sign-in is unavailable — please continue with Google.',
+    fbUnauthorizedDomain: 'This website domain ({host}) is not authorized for sign-in yet. Please add it in admin settings.',
     fbPopupBlocked: 'Browser blocked the sign-in popup. Allow popups and try again.',
     fbErrPrefix: 'Error: ',
-    lockLbl: 'Enter Password or Code:',
-    login: 'Login Now',
-    wa: 'Get Code on WhatsApp',
-    setup: 'Create New Password',
-    setupSub: 'Enter minimum 4 digits or characters',
-    passSave: 'Save Password',
-    passErr: 'Minimum 4 characters required!',
-    loginErr: 'Wrong Password or Code!',
     exitBtn: 'Exit Application',
     exitQ: 'Do you want to exit the application?',
     exitSub: 'All your records are safely saved.',
     exitYes: 'Yes, Exit',
-    exited: 'Exited application!',
+    exited: 'Exited application safely!',
+    exitedHint: 'All your records are safely saved. You may close this window now.',
+    reopenBtn: 'Open Ledger Again',
+    pinSetupTitle: 'Create 4-Digit PIN',
+    pinSetupSub: 'Set a 4-digit PIN to unlock your attendance book',
+    pinNewPh: 'Enter 4-digit PIN',
+    pinConfirmPh: 'Confirm 4-digit PIN',
+    pinSaveBtn: 'Save PIN',
+    pinNeed4Digits: 'Please enter a valid 4-digit numeric PIN!',
+    pinMismatch: 'PINs do not match — please check again!',
+    pinSaved: '4-digit PIN saved successfully!',
+    pinUnlockTitle: 'Enter 4-Digit PIN',
+    pinUnlockBtn: 'Unlock Book',
+    pinWrongErr: 'Wrong PIN! Please enter the right 4 digits.',
+    pinForgotBtn: 'Forgot PIN?',
+    pinResetGoogleHint: 'Verify your Google account to create a new 4-digit PIN.',
+    pinResetGoogleBtn: 'Verify with Google',
+    pinResetEmailHint: 'Enter your account login password to set a new 4-digit PIN:',
+    pinResetAccountPassPh: 'Enter account password',
+    pinResetVerifyBtn: 'Verify & Reset PIN',
+    pinResetWrongAccPass: 'Incorrect account password — please try again.',
+    backToPinBtn: 'Back to PIN Screen',
     excelBtn: 'Copy Excel',
     pdfBtn: 'Save PDF',
     pdfToast: "Choose 'Save as PDF' in the Print dialog",
@@ -440,7 +440,7 @@ export const LangData: Record<LangCode, LangDict> = {
     installApp: 'Install App',
     iosTitle: 'Install on iPhone / iPad',
     iosSteps: '1. Tap the Share button in Safari toolbar.\n2. Scroll down and tap Add to Home Screen.',
-    offlineBanner: 'Offline Mode — Cached data active',
+    offlineBanner: 'No internet connection — changes will sync once online',
     themes: [
       ['#054d44', 'Green'],
       ['#1e3a8a', 'Blue'],

@@ -17,6 +17,8 @@ export const THEME_KEY = 'p_diary_theme_v4';
 export const LANG_KEY = 'p_diary_lang_v4';
 export const YEAR_KEY = 'p_diary_year_v4';
 export const MONTH_KEY = 'p_diary_month_v4';
+export const APP_UNLOCKED_KEY = 'p_diary_unlocked_v5';
+export const AUTH_MODE_KEY = 'p_diary_auth_mode_v5';
 
 const MEM_STORE: Record<string, string> = {};
 
@@ -64,34 +66,32 @@ async function sha256Hex(input: string): Promise<string> {
   return (h >>> 0).toString(16);
 }
 
-export function hasSavedOfflinePass(): boolean {
-  return Boolean(lsGet(PASS_HASH_KEY) || lsGet(PASS_KEY));
+export function hasSavedPin(uid: string): boolean {
+  if (!uid) return false;
+  return Boolean(lsGet(`p_diary_pin_hash_${uid}`) && lsGet(`p_diary_pin_salt_${uid}`));
 }
 
-export async function saveOfflinePassHash(plainPass: string): Promise<void> {
+export async function savePinHash(uid: string, pin: string): Promise<void> {
+  if (!uid) return;
   const salt = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-  const hash = await sha256Hex(`${salt}:${plainPass}`);
-  lsSet(PASS_SALT_KEY, salt);
-  lsSet(PASS_HASH_KEY, hash);
-  lsDel(PASS_KEY);
+  const hash = await sha256Hex(`${uid}:${salt}:${pin}`);
+  lsSet(`p_diary_pin_salt_${uid}`, salt);
+  lsSet(`p_diary_pin_hash_${uid}`, hash);
 }
 
-export async function verifyOfflinePass(plainPass: string): Promise<boolean> {
-  const savedHash = lsGet(PASS_HASH_KEY);
-  const savedSalt = lsGet(PASS_SALT_KEY);
-  if (savedHash && savedSalt) {
-    const computed = await sha256Hex(`${savedSalt}:${plainPass}`);
-    return computed === savedHash;
-  }
-  const legacyPlain = lsGet(PASS_KEY);
-  if (legacyPlain) {
-    if (plainPass === legacyPlain) {
-      await saveOfflinePassHash(plainPass);
-      return true;
-    }
-    return false;
-  }
-  return false;
+export async function verifyPin(uid: string, pin: string): Promise<boolean> {
+  if (!uid) return false;
+  const savedHash = lsGet(`p_diary_pin_hash_${uid}`);
+  const savedSalt = lsGet(`p_diary_pin_salt_${uid}`);
+  if (!savedHash || !savedSalt) return false;
+  const computed = await sha256Hex(`${uid}:${savedSalt}:${pin}`);
+  return computed === savedHash;
+}
+
+export function clearSavedPin(uid: string): void {
+  if (!uid) return;
+  lsDel(`p_diary_pin_hash_${uid}`);
+  lsDel(`p_diary_pin_salt_${uid}`);
 }
 
 export function safeGetStoredData(): AttendanceEntry[] {

@@ -52,7 +52,6 @@ interface AttendanceLedgerProps {
   theme: ThemeColor;
   onChangeTheme: (theme: ThemeColor) => void;
   logoUrl: string;
-  isCloudSynced: boolean;
   entries: AttendanceEntry[];
   workerName: string;
   setWorkerName: (v: string) => void;
@@ -85,7 +84,6 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
   theme,
   onChangeTheme,
   logoUrl,
-  isCloudSynced,
   entries,
   workerName,
   setWorkerName,
@@ -458,7 +456,7 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
             <div className="min-w-0">
               <h1 className="font-display text-sm sm:text-base font-extrabold leading-tight truncate">{d.title}</h1>
               <div className="text-[10px] text-white/85 font-medium truncate">
-                {d.tagline} · {isCloudSynced ? d.fbSyncOn : d.fbSyncOff} · {liveDateText}
+                {d.tagline} · {liveDateText}
               </div>
             </div>
           </div>
