@@ -36,8 +36,10 @@ import {
   testConnection,
 } from './firebase';
 import { LangData, ThemePalettes } from './i18n';
-import type { AttendanceEntry, BackupPayload, LangCode, ThemeColor } from './types';
+import type { AttendanceEntry, BackupPayload, LangCode, LedgerCycle, ThemeColor } from './types';
 import {
+  CYCLES_KEY,
+  CYCLE_FILTER_KEY,
   DATA_KEY,
   LANG_KEY,
   LAST_UID_KEY,
@@ -49,20 +51,25 @@ import {
   THEME_KEY,
   WORKER_FILTER_KEY,
   YEAR_KEY,
+  clampDateRange,
   clearSavedPin,
+  getAttDays,
   hasSavedPin,
   lsGet,
   lsSet,
+  nextDayStr,
+  safeGetStoredCycles,
   safeGetStoredData,
   sanitizeFirestoreDate,
   sanitizeFirestoreId,
   savePinHash,
+  todayStr,
   verifyPin,
 } from './utils/ledgerHelpers';
 import { getXdsLogoDataUrl } from './utils/xdsLogo';
 import { LockScreen, type LockMode } from './components/LockScreen';
 import { AttendanceLedger } from './components/AttendanceLedger';
-import { AboutModal, ConfirmModal, CopyExcelModal } from './components/Modals';
+import { AboutModal, CloseCycleModal, ConfirmModal, CopyExcelModal } from './components/Modals';
 import { PrintSheet } from './components/PrintSheet';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
@@ -100,6 +107,9 @@ export default function App() {
   const [authInitializing, setAuthInitializing] = useState(true);
   const [pinReady, setPinReady] = useState(false);
   const [entries, setEntries] = useState<AttendanceEntry[]>(() => safeGetStoredData());
+  const [cycles, setCycles] = useState<LedgerCycle[]>(() => safeGetStoredCycles());
+  const [cycleFilter, setCycleFilter] = useState(() => lsGet(CYCLE_FILTER_KEY) || 'active');
+  const [suggestedStartDate, setSuggestedStartDate] = useState<string | null>(null);
 
   const [workerName, setWorkerName] = useState(() => lsGet(SAVED_NAME_KEY) || '');
   const [workerSite, setWorkerSite] = useState(() => lsGet(SAVED_SITE_KEY) || '');
@@ -123,8 +133,13 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
 
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [closeCycleOpen, setCloseCycleOpen] = useState(false);
   const [copyFallbackTsv, setCopyFallbackTsv] = useState<string | null>(null);
-  const [confirmState, setConfirmState] = useState<{ mode: 'del' | 'exit' | null; id?: string; info: string }>({
+  const [confirmState, setConfirmState] = useState<{
+    mode: 'del' | 'exit' | 'reopen-cycle' | null;
+    id?: string;
+    info: string;
+  }>({
     mode: null,
     info: '',
   });
@@ -134,6 +149,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [needsEmailVerify, setNeedsEmailVerify] = useState(false);
   const unsubEntriesRef = useRef<Unsubscribe | null>(null);
+  const unsubCyclesRef = useRef<Unsubscribe | null>(null);
   const userProfileReadyUidRef = useRef<string | null>(null);
 
   const d = LangData[lang];
@@ -187,6 +203,7 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAboutOpen(false);
+        setCloseCycleOpen(false);
         setConfirmState({ mode: null, info: '' });
         setCopyFallbackTsv(null);
       }
@@ -206,6 +223,10 @@ export default function App() {
         if (unsubEntriesRef.current) {
           unsubEntriesRef.current();
           unsubEntriesRef.current = null;
+        }
+        if (unsubCyclesRef.current) {
+          unsubCyclesRef.current();
+          unsubCyclesRef.current = null;
         }
 
         if (!user) {
@@ -270,7 +291,9 @@ export default function App() {
 
           if (lastUid && lastUid !== uid) {
             lsSet(DATA_KEY, '[]');
+            lsSet(CYCLES_KEY, '[]');
             setEntries([]);
+            setCycles([]);
           } else if (!lastUid && localRows.length > 0) {
             for (let i = 0; i < localRows.length; i += 400) {
               const chunkRows = localRows.slice(i, i + 400);
@@ -291,6 +314,7 @@ export default function App() {
                   bhada: Math.min(1000000, Math.max(0, Number(r.bhada ?? r.petrol) || 0)),
                   earn: Math.min(10000000, Math.max(0, Number(r.earn) || 0)),
                   paid: Math.min(10000000, Math.max(0, Number(r.paid) || 0)),
+                  cycleId: r.cycleId ? sanitizeFirestoreId(r.cycleId, 'active') : 'active',
                   createdAt: serverTimestamp(),
                   updatedAt: serverTimestamp(),
                 });
@@ -324,6 +348,32 @@ export default function App() {
             showToastRef.current(`${fbErrPrefixRef.current}${info.error}`);
           }
         );
+
+        const cyclesPath = `users/${uid}/cycles`;
+        const cq = query(collection(db, 'users', uid, 'cycles'), where('ownerId', '==', uid), limit(250));
+        unsubCyclesRef.current = onSnapshot(
+          cq,
+          (snapshot) => {
+            const cloudCycles: LedgerCycle[] = [];
+            snapshot.forEach((docSnap) => {
+              const item = docSnap.data() as LedgerCycle;
+              if (item && item.title) {
+                cloudCycles.push({ ...item, id: item.id || docSnap.id });
+              }
+            });
+            cloudCycles.sort(
+              (a, b) =>
+                (b.closedAtMs || 0) - (a.closedAtMs || 0) ||
+                (b.closedDate || '').localeCompare(a.closedDate || '')
+            );
+            lsSet(CYCLES_KEY, JSON.stringify(cloudCycles));
+            setCycles(cloudCycles);
+          },
+          (error) => {
+            const info = handleFirestoreError(error, auth, OperationType.LIST, cyclesPath);
+            showToastRef.current(`${fbErrPrefixRef.current}${info.error}`);
+          }
+        );
       });
 
       return unsubAuth;
@@ -339,6 +389,10 @@ export default function App() {
       if (unsubEntriesRef.current) {
         unsubEntriesRef.current();
         unsubEntriesRef.current = null;
+      }
+      if (unsubCyclesRef.current) {
+        unsubCyclesRef.current();
+        unsubCyclesRef.current = null;
       }
     };
   }, [attachFirebaseServices]);
@@ -555,7 +609,8 @@ export default function App() {
   const handleSaveEntry = async (entryObj: AttendanceEntry) => {
     const safeId = sanitizeFirestoreId(entryObj.id, `${Date.now()}_e`);
     const safeDate = sanitizeFirestoreDate(entryObj.date);
-    const normalized: AttendanceEntry = { ...entryObj, id: safeId, date: safeDate };
+    const safeCycleId = entryObj.cycleId ? sanitizeFirestoreId(entryObj.cycleId, 'active') : 'active';
+    const normalized: AttendanceEntry = { ...entryObj, id: safeId, date: safeDate, cycleId: safeCycleId };
     const nextList = [...entries, normalized];
     setEntries(nextList);
     lsSet(DATA_KEY, JSON.stringify(nextList));
@@ -578,6 +633,7 @@ export default function App() {
           bhada: Math.min(1000000, Math.max(0, Number(normalized.bhada) || 0)),
           earn: Math.min(10000000, Math.max(0, Number(normalized.earn) || 0)),
           paid: Math.min(10000000, Math.max(0, Number(normalized.paid) || 0)),
+          cycleId: safeCycleId,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -591,7 +647,8 @@ export default function App() {
   const handleUpdateEntry = async (entryObj: AttendanceEntry) => {
     const safeId = sanitizeFirestoreId(entryObj.id, `${Date.now()}_u`);
     const safeDate = sanitizeFirestoreDate(entryObj.date);
-    const normalized: AttendanceEntry = { ...entryObj, id: safeId, date: safeDate };
+    const safeCycleId = entryObj.cycleId ? sanitizeFirestoreId(entryObj.cycleId, 'active') : 'active';
+    const normalized: AttendanceEntry = { ...entryObj, id: safeId, date: safeDate, cycleId: safeCycleId };
     const nextList = entries.map((r) => (String(r.id) === String(entryObj.id) ? normalized : r));
     setEntries(nextList);
     lsSet(DATA_KEY, JSON.stringify(nextList));
@@ -612,10 +669,173 @@ export default function App() {
           bhada: Math.min(1000000, Math.max(0, Number(normalized.bhada) || 0)),
           earn: Math.min(10000000, Math.max(0, Number(normalized.earn) || 0)),
           paid: Math.min(10000000, Math.max(0, Number(normalized.paid) || 0)),
+          cycleId: safeCycleId,
           updatedAt: serverTimestamp(),
         });
       } catch (err) {
         const info = handleFirestoreError(err, fbAuth, OperationType.UPDATE, entryPath);
+        showToast(`${d.fbErrPrefix}${info.error}`);
+      }
+    }
+  };
+
+  const handleCloseCycle = async ({
+    title,
+    scopeWorker,
+    carryForward,
+  }: {
+    title: string;
+    scopeWorker: string;
+    carryForward: boolean;
+  }) => {
+    const targetEntries = entries.filter((r) => {
+      const isActive = !r.cycleId || r.cycleId === 'active';
+      if (!isActive) return false;
+      return scopeWorker === 'all' || (r.workerName || '').trim() === scopeWorker;
+    });
+
+    if (targetEntries.length === 0) {
+      showToast(d.cycleNoActive);
+      setCloseCycleOpen(false);
+      return;
+    }
+
+    let tE = 0;
+    let tU = 0;
+    let tA = 0;
+    let tK = 0;
+    let minDt = '';
+    let maxDt = '';
+    targetEntries.forEach((r) => {
+      tE += Number(r.earn) || 0;
+      tU += Number(r.paid) || 0;
+      tK += Number(r.bhada ?? r.petrol) || 0;
+      tA += getAttDays(r);
+      if (r.date) {
+        if (!minDt || r.date < minDt) minDt = r.date;
+        if (!maxDt || r.date > maxDt) maxDt = r.date;
+      }
+    });
+
+    const bal = tE - tU;
+    const cycleId = sanitizeFirestoreId(`cyc_${Date.now()}`, `cyc_${Date.now()}`);
+    const closedDate = sanitizeFirestoreDate(todayStr());
+    const startDate = minDt ? sanitizeFirestoreDate(minDt) : undefined;
+    const endDate = maxDt ? sanitizeFirestoreDate(maxDt) : undefined;
+    const nextRoutineDate = clampDateRange(nextDayStr(endDate || closedDate));
+
+    const newCycle: LedgerCycle = {
+      id: cycleId,
+      ownerId: currentUser?.uid || 'local',
+      title: title.trim().slice(0, 100),
+      closedDate,
+      startDate,
+      endDate,
+      workerScope: scopeWorker.slice(0, 100),
+      entryCount: Math.round(targetEntries.length),
+      totalAtt: Number(tA.toFixed(2)),
+      totalBhada: Math.round(tK),
+      totalEarn: Math.round(tE),
+      totalPaid: Math.round(tU),
+      closedAtMs: Date.now(),
+    };
+
+    const targetIds = new Set(targetEntries.map((r) => String(r.id)));
+    let nextEntries = entries.map((r) =>
+      targetIds.has(String(r.id)) ? { ...r, cycleId } : r
+    );
+
+    let carryEntry: AttendanceEntry | null = null;
+    if (carryForward && bal !== 0) {
+      const carryId = sanitizeFirestoreId(`cf_${Date.now()}`, `cf_${Date.now()}`);
+      carryEntry = {
+        id: carryId,
+        ownerId: currentUser?.uid,
+        date: nextRoutineDate,
+        workerName: (scopeWorker !== 'all' ? scopeWorker : workerName.trim() || d.nameLbl).slice(0, 100),
+        site: d.cycleCarryDesc.slice(0, 120),
+        name: (d.atts[4] || d.atts[0]).slice(0, 60),
+        att: 0,
+        attIdx: 4,
+        rate: 0,
+        bhada: 0,
+        earn: bal > 0 ? Math.min(10000000, Math.round(bal)) : 0,
+        paid: bal < 0 ? Math.min(10000000, Math.round(Math.abs(bal))) : 0,
+        cycleId: 'active',
+      };
+      nextEntries = [...nextEntries, carryEntry];
+    }
+
+    const nextCycles = [newCycle, ...cycles];
+    setEntries(nextEntries);
+    setCycles(nextCycles);
+    lsSet(DATA_KEY, JSON.stringify(nextEntries));
+    lsSet(CYCLES_KEY, JSON.stringify(nextCycles));
+
+    setCycleFilter('active');
+    lsSet(CYCLE_FILTER_KEY, 'active');
+    setSuggestedStartDate(nextRoutineDate);
+    setCloseCycleOpen(false);
+    showToast(d.cycleClosedOk);
+
+    if (fbDb && currentUser && currentUser.emailVerified) {
+      const uid = currentUser.uid;
+      try {
+        await ensureUserProfileDoc(fbDb, currentUser);
+        const cycleDocData: Record<string, unknown> = {
+          id: newCycle.id,
+          ownerId: uid,
+          title: newCycle.title,
+          closedDate: newCycle.closedDate,
+          workerScope: newCycle.workerScope || 'all',
+          entryCount: newCycle.entryCount,
+          totalAtt: newCycle.totalAtt,
+          totalBhada: newCycle.totalBhada,
+          totalEarn: newCycle.totalEarn,
+          totalPaid: newCycle.totalPaid,
+          closedAtMs: newCycle.closedAtMs || Date.now(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (newCycle.startDate) cycleDocData.startDate = newCycle.startDate;
+        if (newCycle.endDate) cycleDocData.endDate = newCycle.endDate;
+
+        await setDoc(doc(fbDb, 'users', uid, 'cycles', newCycle.id), cycleDocData);
+
+        if (carryEntry) {
+          await setDoc(doc(fbDb, 'users', uid, 'entries', carryEntry.id), {
+            id: carryEntry.id,
+            ownerId: uid,
+            date: carryEntry.date,
+            workerName: carryEntry.workerName || '',
+            site: carryEntry.site,
+            name: carryEntry.name,
+            att: carryEntry.att,
+            attIdx: carryEntry.attIdx ?? 4,
+            rate: 0,
+            bhada: 0,
+            earn: carryEntry.earn,
+            paid: carryEntry.paid,
+            cycleId: 'active',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        for (let i = 0; i < targetEntries.length; i += 400) {
+          const chunk = targetEntries.slice(i, i + 400);
+          const batch = writeBatch(fbDb);
+          chunk.forEach((item) => {
+            const safeId = sanitizeFirestoreId(item.id, item.id);
+            batch.update(doc(fbDb, 'users', uid, 'entries', safeId), {
+              cycleId,
+              updatedAt: serverTimestamp(),
+            });
+          });
+          await batch.commit();
+        }
+      } catch (err) {
+        const info = handleFirestoreError(err, fbAuth, OperationType.WRITE, `users/${uid}/cycles/${cycleId}`);
         showToast(`${d.fbErrPrefix}${info.error}`);
       }
     }
@@ -641,6 +861,7 @@ export default function App() {
         bhada: Math.min(1000000, Math.max(0, Number(x.bhada ?? x.petrol) || 0)),
         earn: Math.min(10000000, Math.max(0, Number(x.earn) || 0)),
         paid: Math.min(10000000, Math.max(0, Number(x.paid) || 0)),
+        cycleId: x.cycleId ? sanitizeFirestoreId(x.cycleId, 'active') : 'active',
       }));
 
     const existingIds = new Set(entries.map((x) => String(x.id)));
@@ -648,6 +869,35 @@ export default function App() {
     const merged = [...entries, ...newItems];
     setEntries(merged);
     lsSet(DATA_KEY, JSON.stringify(merged));
+
+    const existingCycleIds = new Set(cycles.map((c) => c.id));
+    const newCycles: LedgerCycle[] = Array.isArray(parsed.cycles)
+      ? parsed.cycles
+          .filter((c) => c && c.id && c.title && !existingCycleIds.has(String(c.id)))
+          .map((c) => ({
+            id: sanitizeFirestoreId(c.id, `cyc_${Date.now()}`),
+            ownerId: currentUser?.uid || 'local',
+            title: String(c.title).trim().slice(0, 100),
+            closedDate: sanitizeFirestoreDate(c.closedDate),
+            startDate: c.startDate ? sanitizeFirestoreDate(c.startDate) : undefined,
+            endDate: c.endDate ? sanitizeFirestoreDate(c.endDate) : undefined,
+            workerScope: c.workerScope ? String(c.workerScope).slice(0, 100) : 'all',
+            entryCount: Math.max(0, Math.round(Number(c.entryCount) || 0)),
+            totalAtt: Math.max(0, Number(c.totalAtt) || 0),
+            totalBhada: Math.max(0, Math.round(Number(c.totalBhada) || 0)),
+            totalEarn: Math.max(0, Math.round(Number(c.totalEarn) || 0)),
+            totalPaid: Math.max(0, Math.round(Number(c.totalPaid) || 0)),
+            closedAtMs: typeof c.closedAtMs === 'number' ? c.closedAtMs : Date.now(),
+          }))
+      : [];
+
+    if (newCycles.length > 0) {
+      const mergedCycles = [...cycles, ...newCycles].sort(
+        (a, b) => (b.closedAtMs || 0) - (a.closedAtMs || 0)
+      );
+      setCycles(mergedCycles);
+      lsSet(CYCLES_KEY, JSON.stringify(mergedCycles));
+    }
 
     if (parsed.name) {
       lsSet(SAVED_NAME_KEY, parsed.name);
@@ -667,11 +917,32 @@ export default function App() {
       setCatIdx(idx);
     }
 
-    if (fbDb && currentUser && currentUser.emailVerified && newItems.length > 0) {
+    if (fbDb && currentUser && currentUser.emailVerified && (newItems.length > 0 || newCycles.length > 0)) {
       const uid = currentUser.uid;
       const path = `users/${uid}/entries`;
       try {
         await ensureUserProfileDoc(fbDb, currentUser);
+        for (const cyc of newCycles) {
+          const cycPayload: Record<string, unknown> = {
+            id: cyc.id,
+            ownerId: uid,
+            title: cyc.title,
+            closedDate: cyc.closedDate,
+            workerScope: cyc.workerScope || 'all',
+            entryCount: cyc.entryCount,
+            totalAtt: cyc.totalAtt,
+            totalBhada: cyc.totalBhada,
+            totalEarn: cyc.totalEarn,
+            totalPaid: cyc.totalPaid,
+            closedAtMs: cyc.closedAtMs || Date.now(),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          if (cyc.startDate) cycPayload.startDate = cyc.startDate;
+          if (cyc.endDate) cycPayload.endDate = cyc.endDate;
+          await setDoc(doc(fbDb, 'users', uid, 'cycles', cyc.id), cycPayload);
+        }
+
         for (let i = 0; i < newItems.length; i += 400) {
           const chunk = newItems.slice(i, i + 400);
           const batch = writeBatch(fbDb);
@@ -690,6 +961,7 @@ export default function App() {
               bhada: item.bhada,
               earn: item.earn,
               paid: item.paid,
+              cycleId: item.cycleId || 'active',
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
@@ -731,13 +1003,61 @@ export default function App() {
         }
       }
       showToast(d.deleted);
+    } else if (confirmState.mode === 'reopen-cycle' && confirmState.id) {
+      const targetCycleId = confirmState.id;
+      const affected = entries.filter((r) => r.cycleId === targetCycleId);
+      const nextEntries = entries.map((r) =>
+        r.cycleId === targetCycleId ? { ...r, cycleId: 'active' } : r
+      );
+      const nextCycles = cycles.filter((c) => c.id !== targetCycleId);
+      setEntries(nextEntries);
+      setCycles(nextCycles);
+      lsSet(DATA_KEY, JSON.stringify(nextEntries));
+      lsSet(CYCLES_KEY, JSON.stringify(nextCycles));
+      setCycleFilter('active');
+      lsSet(CYCLE_FILTER_KEY, 'active');
+      setConfirmState({ mode: null, info: '' });
+      showToast(d.cycleReopenedOk);
+
+      if (fbDb && currentUser && currentUser.emailVerified) {
+        const uid = currentUser.uid;
+        try {
+          for (let i = 0; i < affected.length; i += 400) {
+            const chunk = affected.slice(i, i + 400);
+            const batch = writeBatch(fbDb);
+            chunk.forEach((item) => {
+              const safeId = sanitizeFirestoreId(item.id, item.id);
+              batch.update(doc(fbDb, 'users', uid, 'entries', safeId), {
+                cycleId: 'active',
+                updatedAt: serverTimestamp(),
+              });
+            });
+            await batch.commit();
+          }
+          await deleteDoc(doc(fbDb, 'users', uid, 'cycles', targetCycleId));
+        } catch (err) {
+          const info = handleFirestoreError(err, fbAuth, OperationType.UPDATE, `users/${uid}/cycles/${targetCycleId}`);
+          showToast(`${d.fbErrPrefix}${info.error}`);
+        }
+      }
     } else if (confirmState.mode === 'exit') {
       handleExitApp();
     }
   };
 
+  const activeEntries = useMemo(() => {
+    return entries.filter((r) => !r.cycleId || r.cycleId === 'active');
+  }, [entries]);
+
   const printRows = useMemo(() => {
     const list = entries.filter((r) => {
+      const matchCycle =
+        cycleFilter === 'all'
+          ? true
+          : cycleFilter === 'active'
+            ? !r.cycleId || r.cycleId === 'active'
+            : r.cycleId === cycleFilter;
+      if (!matchCycle) return false;
       const dt = r.date || '';
       const matchYr = yearFilter === 'all' || dt.startsWith(`${yearFilter}-`);
       const matchMo = monthFilter === 'all' || dt.slice(5, 7) === monthFilter;
@@ -747,13 +1067,17 @@ export default function App() {
     });
     list.sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.id).localeCompare(String(b.id)));
     return list;
-  }, [entries, yearFilter, monthFilter, workerFilter]);
+  }, [entries, cycleFilter, yearFilter, monthFilter, workerFilter]);
 
   const printPeriodText = useMemo(() => {
+    if (cycleFilter !== 'active' && cycleFilter !== 'all') {
+      const cyc = cycles.find((c) => c.id === cycleFilter);
+      if (cyc) return cyc.title;
+    }
     const yrTxt = yearFilter === 'all' ? d.allYears : yearFilter;
     const moName = monthFilter === 'all' ? '' : d.months[Number(monthFilter) - 1] || '';
     return monthFilter === 'all' ? yrTxt : `${moName} ${yrTxt}`;
-  }, [yearFilter, monthFilter, d]);
+  }, [cycleFilter, cycles, yearFilter, monthFilter, d]);
 
   const lockMode: LockMode =
     !currentUser || !currentUser.emailVerified
@@ -822,6 +1146,11 @@ export default function App() {
             onChangeTheme={setTheme}
             logoUrl={logoUrl}
             entries={entries}
+            cycles={cycles}
+            cycleFilter={cycleFilter}
+            setCycleFilter={setCycleFilter}
+            suggestedStartDate={suggestedStartDate}
+            onClearSuggestedStartDate={() => setSuggestedStartDate(null)}
             workerName={workerName}
             setWorkerName={setWorkerName}
             workerSite={workerSite}
@@ -839,6 +1168,10 @@ export default function App() {
             onSaveEntry={handleSaveEntry}
             onUpdateEntry={handleUpdateEntry}
             onAskDelete={(id, info) => setConfirmState({ mode: 'del', id, info })}
+            onOpenCloseCycle={() => setCloseCycleOpen(true)}
+            onAskReopenCycle={(cycleId, title) =>
+              setConfirmState({ mode: 'reopen-cycle', id: cycleId, info: title })
+            }
             onImportEntries={handleImportEntries}
             onSaveProfileCloud={handleSaveProfileCloud}
             onOpenAbout={() => setAboutOpen(true)}
@@ -854,6 +1187,16 @@ export default function App() {
           d={d}
           onCancel={() => setConfirmState({ mode: null, info: '' })}
           onConfirm={handleConfirmAction}
+        />
+
+        <CloseCycleModal
+          open={closeCycleOpen}
+          d={d}
+          activeEntries={activeEntries}
+          workerFilter={workerFilter}
+          onCancel={() => setCloseCycleOpen(false)}
+          onConfirm={handleCloseCycle}
+          onShowToast={showToast}
         />
 
         <CopyExcelModal

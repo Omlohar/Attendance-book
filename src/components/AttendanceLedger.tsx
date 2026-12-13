@@ -7,20 +7,24 @@ import {
   FileSpreadsheet,
   FileText,
   Fuel,
+  History,
   LogOut,
   MessageCircle,
   MinusCircle,
   Pencil,
   PlusCircle,
+  RefreshCw,
+  RotateCcw,
   Save,
   Search,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import type { AttendanceEntry, BackupPayload, LangCode, ThemeColor } from '../types';
+import type { AttendanceEntry, BackupPayload, LangCode, LedgerCycle, ThemeColor } from '../types';
 import { LangData, ThemePalettes } from '../i18n';
 import {
+  CYCLE_FILTER_KEY,
   MONTH_KEY,
   SAVED_CAT_KEY,
   SAVED_NAME_KEY,
@@ -53,6 +57,11 @@ interface AttendanceLedgerProps {
   onChangeTheme: (theme: ThemeColor) => void;
   logoUrl: string;
   entries: AttendanceEntry[];
+  cycles: LedgerCycle[];
+  cycleFilter: string;
+  setCycleFilter: (c: string) => void;
+  suggestedStartDate?: string | null;
+  onClearSuggestedStartDate?: () => void;
   workerName: string;
   setWorkerName: (v: string) => void;
   workerSite: string;
@@ -70,6 +79,8 @@ interface AttendanceLedgerProps {
   onSaveEntry: (entry: AttendanceEntry) => Promise<void>;
   onUpdateEntry: (entry: AttendanceEntry) => Promise<void>;
   onAskDelete: (id: string, info: string) => void;
+  onOpenCloseCycle: () => void;
+  onAskReopenCycle: (cycleId: string, title: string) => void;
   onImportEntries: (payload: BackupPayload) => Promise<number>;
   onSaveProfileCloud: (name?: string, site?: string, rate?: number, catIdx?: number) => void;
   onOpenAbout: () => void;
@@ -85,6 +96,11 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
   onChangeTheme,
   logoUrl,
   entries,
+  cycles,
+  cycleFilter,
+  setCycleFilter,
+  suggestedStartDate,
+  onClearSuggestedStartDate,
   workerName,
   setWorkerName,
   workerSite,
@@ -102,6 +118,8 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
   onSaveEntry,
   onUpdateEntry,
   onAskDelete,
+  onOpenCloseCycle,
+  onAskReopenCycle,
   onImportEntries,
   onSaveProfileCloud,
   onOpenAbout,
@@ -138,6 +156,25 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
     }
   }, [entries, editingEntry]);
 
+  useEffect(() => {
+    if (suggestedStartDate) {
+      const clamped = clampDateRange(suggestedStartDate);
+      setEdY(clamped.slice(0, 4));
+      setEdM(clamped.slice(5, 7));
+      setEdD(clamped.slice(8, 10));
+      onClearSuggestedStartDate?.();
+    }
+  }, [suggestedStartDate, onClearSuggestedStartDate]);
+
+  const activeEntriesCount = useMemo(() => {
+    return entries.filter((r) => !r.cycleId || r.cycleId === 'active').length;
+  }, [entries]);
+
+  const selectedArchivedCycle = useMemo(() => {
+    if (cycleFilter === 'active' || cycleFilter === 'all') return null;
+    return cycles.find((c) => c.id === cycleFilter) || null;
+  }, [cycles, cycleFilter]);
+
   const maxDays = getMaxDaysInMonth(Number(edY), Number(edM));
   const clampedDay = String(Math.min(Number(edD) || 1, maxDays)).padStart(2, '0');
   const dayOptions = useMemo(() => {
@@ -170,6 +207,14 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
   const filteredRows = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     const list = entries.filter((r) => {
+      const matchCycle =
+        cycleFilter === 'all'
+          ? true
+          : cycleFilter === 'active'
+            ? !r.cycleId || r.cycleId === 'active'
+            : r.cycleId === cycleFilter;
+      if (!matchCycle) return false;
+
       const dt = r.date || '';
       const matchYr = yearFilter === 'all' || dt.startsWith(`${yearFilter}-`);
       const matchMo = monthFilter === 'all' || dt.slice(5, 7) === monthFilter;
@@ -189,7 +234,7 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
     });
     list.sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.id).localeCompare(String(b.id)));
     return list;
-  }, [entries, yearFilter, monthFilter, workerFilter, searchText, d]);
+  }, [entries, cycleFilter, yearFilter, monthFilter, workerFilter, searchText, d]);
 
   const totals = useMemo(() => {
     let tE = 0;
@@ -214,10 +259,13 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
   }, [filteredRows]);
 
   const periodText = useMemo(() => {
+    if (selectedArchivedCycle) {
+      return selectedArchivedCycle.title;
+    }
     const yrTxt = yearFilter === 'all' ? d.allYears : yearFilter;
     const moName = monthFilter === 'all' ? '' : d.months[Number(monthFilter) - 1] || '';
     return monthFilter === 'all' ? yrTxt : `${moName} ${yrTxt}`;
-  }, [yearFilter, monthFilter, d]);
+  }, [selectedArchivedCycle, yearFilter, monthFilter, d]);
 
   const currentThemeName = useMemo(() => {
     return d.themes.find(([hex]) => hex === theme)?.[1] || d.themes[0][1];
@@ -259,6 +307,7 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
       bhada: e,
       earn: tot,
       paid: p,
+      cycleId: editingEntry ? editingEntry.cycleId : 'active',
     };
 
     if (editingEntry) {
@@ -266,6 +315,10 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
       setEditingEntry(null);
     } else {
       await onSaveEntry(entryObj);
+      if (cycleFilter !== 'active') {
+        setCycleFilter('active');
+        lsSet(CYCLE_FILTER_KEY, 'active');
+      }
     }
     onSaveProfileCloud(n, s, r, catIdx);
 
@@ -383,6 +436,7 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
   const handleExportBackup = () => {
     const payload: BackupPayload = {
       data: entries,
+      cycles,
       name: lsGet(SAVED_NAME_KEY) || workerName || '',
       site: lsGet(SAVED_SITE_KEY) || workerSite || '',
       rate: lsGet(SAVED_RATE_KEY) || workerRate || '',
@@ -535,8 +589,93 @@ export const AttendanceLedger: React.FC<AttendanceLedgerProps> = ({
         </div>
       </header>
 
-      {/* Top Summary Strip: Filter Bar + 5 Colored KPI Containers */}
-      <div className="shrink-0 px-2 sm:px-3 pt-1.5 space-y-1.5">
+      {/* Top Summary Strip: Cycle & Filter Bars + 5 Colored KPI Containers */}
+      <div className="shrink-0 px-2 sm:px-3 pt-1.5 space-y-1">
+        {/* Amavas / Settlement Cycle Bar */}
+        <div
+          className="flex items-center justify-between gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg border-[1.5px]"
+          style={{ backgroundColor: 'var(--in)', borderColor: 'var(--bd)' }}
+        >
+          <div className="flex items-center gap-1 min-w-0 flex-1">
+            <History className="w-3.5 h-3.5 shrink-0 opacity-85" />
+            <span className="text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap shrink-0">
+              {d.cycleLbl}
+            </span>
+            <select
+              value={cycleFilter}
+              onChange={(e) => {
+                const val = e.target.value;
+                setCycleFilter(val);
+                lsSet(CYCLE_FILTER_KEY, val);
+                if (val !== 'active') {
+                  setMonthFilter('all');
+                  lsSet(MONTH_KEY, 'all');
+                  setYearFilter('all');
+                  lsSet(YEAR_KEY, 'all');
+                }
+              }}
+              aria-label={d.cycleLbl}
+              className="h-7 px-1.5 rounded-md border-[1.5px] text-[10.5px] sm:text-[11px] font-bold cursor-pointer min-w-0 flex-1 max-w-[230px] truncate"
+              style={{ backgroundColor: 'var(--d)', color: 'var(--t)', borderColor: 'var(--bd)' }}
+            >
+              <option value="active">{d.activeCycle}</option>
+              {cycles.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+              {cycles.length > 0 && <option value="all">{d.allCycles}</option>}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {selectedArchivedCycle && (
+              <button
+                type="button"
+                onClick={() => onAskReopenCycle(selectedArchivedCycle.id, selectedArchivedCycle.title)}
+                title={d.cycleReopenBtn}
+                className="h-7 px-2 rounded-md border-[1.5px] text-[10.5px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap bg-amber-500/15 hover:bg-amber-500/25"
+                style={{ color: 'var(--t)', borderColor: 'var(--bd)' }}
+              >
+                <RotateCcw className="w-3 h-3 shrink-0" />
+                <span className="hidden sm:inline">{d.cycleReopenBtn}</span>
+              </button>
+            )}
+            {cycleFilter !== 'active' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setCycleFilter('active');
+                  lsSet(CYCLE_FILTER_KEY, 'active');
+                }}
+                className="h-7 px-2 rounded-md border-[1.5px] text-[10.5px] font-bold text-white flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-sm"
+                style={{ backgroundColor: 'var(--p)', borderColor: 'var(--bd)' }}
+              >
+                <span>{d.cycleBackActive}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeEntriesCount === 0) {
+                    onShowToast(d.cycleNoActive);
+                    return;
+                  }
+                  onOpenCloseCycle();
+                }}
+                className="h-7 px-2 sm:px-2.5 rounded-md border-[1.5px] text-[10.5px] sm:text-[11px] font-bold text-white flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-sm active:scale-[0.98] transition-transform"
+                style={{
+                  background: 'linear-gradient(135deg, var(--p), #0f766e)',
+                  borderColor: 'var(--bd)',
+                }}
+              >
+                <RefreshCw className="w-3 h-3 shrink-0" />
+                <span>{d.newCycleBtn}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
         <div
           className="flex items-center justify-between gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg border-[1.5px]"
           style={{ backgroundColor: 'var(--d)', borderColor: 'var(--bd)' }}

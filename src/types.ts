@@ -24,6 +24,23 @@ export interface AttendanceEntry {
   petrol?: number;
   earn: number;
   paid: number;
+  cycleId?: string;
+}
+
+export interface LedgerCycle {
+  id: string;
+  ownerId?: string;
+  title: string;
+  closedDate: string; // YYYY-MM-DD
+  startDate?: string;
+  endDate?: string;
+  workerScope?: string;
+  entryCount: number;
+  totalAtt: number;
+  totalBhada: number;
+  totalEarn: number;
+  totalPaid: number;
+  closedAtMs?: number;
 }
 
 export interface UserProfile {
@@ -52,6 +69,7 @@ export interface ThemePalette {
 
 export interface BackupPayload {
   data: AttendanceEntry[];
+  cycles?: LedgerCycle[];
   name?: string;
   site?: string;
   rate?: string | number;

@@ -55,7 +55,7 @@ service cloud.firestore {
     // Validation Blueprint: AttendanceEntry
     function isValidAttendanceEntry(data, userId, entryId) {
       return data.keys().hasAll(['id', 'ownerId', 'date', 'site', 'name', 'att', 'attIdx', 'bhada', 'earn', 'paid', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'ownerId', 'date', 'workerName', 'site', 'name', 'att', 'attIdx', 'rate', 'bhada', 'earn', 'paid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'date', 'workerName', 'site', 'name', 'att', 'attIdx', 'rate', 'bhada', 'earn', 'paid', 'cycleId', 'createdAt', 'updatedAt'])
         && isValidId(data.id)
         && data.id == entryId
         && isValidId(data.ownerId)
@@ -71,6 +71,31 @@ service cloud.firestore {
         && data.bhada is number && data.bhada >= 0 && data.bhada <= 1000000
         && data.earn is number && data.earn >= 0 && data.earn <= 10000000
         && data.paid is number && data.paid >= 0 && data.paid <= 10000000
+        && (!('cycleId' in data) || isValidId(data.cycleId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: LedgerCycle
+    function isValidLedgerCycle(data, userId, cycleId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'closedDate', 'entryCount', 'totalAtt', 'totalBhada', 'totalEarn', 'totalPaid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'closedDate', 'startDate', 'endDate', 'workerScope', 'entryCount', 'totalAtt', 'totalBhada', 'totalEarn', 'totalPaid', 'closedAtMs', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == cycleId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && isValidDateStr(data.closedDate)
+        && (!('startDate' in data) || isValidDateStr(data.startDate))
+        && (!('endDate' in data) || isValidDateStr(data.endDate))
+        && (!('workerScope' in data) || (data.workerScope is string && data.workerScope.size() <= 100))
+        && data.entryCount is int && data.entryCount >= 0 && data.entryCount <= 100000
+        && data.totalAtt is number && data.totalAtt >= 0 && data.totalAtt <= 100000
+        && data.totalBhada is number && data.totalBhada >= 0 && data.totalBhada <= 100000000
+        && data.totalEarn is number && data.totalEarn >= 0 && data.totalEarn <= 1000000000
+        && data.totalPaid is number && data.totalPaid >= 0 && data.totalPaid <= 1000000000
+        && (!('closedAtMs' in data) || (data.closedAtMs is number && data.closedAtMs >= 0))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -127,12 +152,51 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'workerName', 'site', 'name', 'att', 'attIdx', 'rate', 'bhada', 'earn', 'paid', 'updatedAt'])
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'workerName', 'site', 'name', 'att', 'attIdx', 'rate', 'bhada', 'earn', 'paid', 'cycleId', 'updatedAt'])
           && exists(/databases/$(database)/documents/users/$(userId));
 
         allow delete: if isVerifiedUser()
           && isValidId(userId)
           && isValidId(entryId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Subcollection: Archived Settlement Cycles (Amavas / Custom Period Close)
+      match /cycles/{cycleId} {
+        allow get: if isValidId(userId)
+          && isValidId(cycleId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(cycleId)
+          && isOwner(userId)
+          && isValidLedgerCycle(incoming(), userId, cycleId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(cycleId)
+          && isOwner(userId)
+          && isValidLedgerCycle(incoming(), userId, cycleId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(cycleId)
           && isOwner(userId)
           && existing().ownerId == request.auth.uid;
       }

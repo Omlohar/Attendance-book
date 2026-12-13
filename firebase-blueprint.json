@@ -116,6 +116,13 @@
           "type": "number",
           "description": "Advance paid amount in INR."
         },
+        "cycleId": {
+          "type": "string",
+          "description": "Optional settlement cycle ID if entry was archived into a closed Amavas/settlement cycle.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -128,6 +135,94 @@
         }
       },
       "required": ["id", "ownerId", "date", "site", "name", "att", "attIdx", "bhada", "earn", "paid", "createdAt", "updatedAt"]
+    },
+    "LedgerCycle": {
+      "title": "LedgerCycle",
+      "description": "Archived settlement cycle (such as Amavas cycle) containing period totals and metadata.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique cycle document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Display label for the settled cycle (e.g. Amavas 07-12-2026).",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "closedDate": {
+          "type": "string",
+          "description": "Settlement date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^20[2-3][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Earliest entry date in this cycle (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^20[2-3][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Latest entry date in this cycle (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^20[2-3][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "workerScope": {
+          "type": "string",
+          "description": "Worker scope closed in this cycle ('all' or worker name).",
+          "maxLength": 100
+        },
+        "entryCount": {
+          "type": "integer",
+          "description": "Number of attendance entries archived in this cycle."
+        },
+        "totalAtt": {
+          "type": "number",
+          "description": "Total attendance days in this cycle."
+        },
+        "totalBhada": {
+          "type": "number",
+          "description": "Total travel/petrol allowance in INR."
+        },
+        "totalEarn": {
+          "type": "number",
+          "description": "Total earnings in INR."
+        },
+        "totalPaid": {
+          "type": "number",
+          "description": "Total paid/advance in INR."
+        },
+        "closedAtMs": {
+          "type": "number",
+          "description": "Epoch milliseconds when cycle was closed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp."
+        }
+      },
+      "required": ["id", "ownerId", "title", "closedDate", "entryCount", "totalAtt", "totalBhada", "totalEarn", "totalPaid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -138,6 +233,10 @@
     "/users/{userId}/entries/{entryId}": {
       "schema": { "$ref": "#/entities/AttendanceEntry" },
       "description": "Private daily attendance and wage entries belonging to a specific user."
+    },
+    "/users/{userId}/cycles/{cycleId}": {
+      "schema": { "$ref": "#/entities/LedgerCycle" },
+      "description": "Archived Amavas/settlement ledger cycles belonging to a specific user."
     }
   }
 }

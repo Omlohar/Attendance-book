@@ -1,10 +1,11 @@
-import React, { useRef } from 'react';
-import { LogOut, Mail, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { LogOut, Mail, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import type { LangDict } from '../i18n';
-import { copyTextSafe } from '../utils/ledgerHelpers';
+import type { AttendanceEntry } from '../types';
+import { copyTextSafe, getAttDays, todayStr } from '../utils/ledgerHelpers';
 
 interface ConfirmModalProps {
-  mode: 'del' | 'exit' | null;
+  mode: 'del' | 'exit' | 'reopen-cycle' | null;
   info: string;
   d: LangDict;
   onCancel: () => void;
@@ -14,9 +15,12 @@ interface ConfirmModalProps {
 export const ConfirmModal: React.FC<ConfirmModalProps> = ({ mode, info, d, onCancel, onConfirm }) => {
   if (!mode) return null;
 
-  const title = mode === 'del' ? d.delQ : d.exitQ;
-  const sub = mode === 'del' ? info : d.exitSub;
-  const yesLabel = mode === 'del' ? d.yesBtn : d.exitYes;
+  const title =
+    mode === 'del' ? d.delQ : mode === 'reopen-cycle' ? d.cycleReopenQ : d.exitQ;
+  const sub =
+    mode === 'del' ? info : mode === 'reopen-cycle' ? info : d.exitSub;
+  const yesLabel =
+    mode === 'del' ? d.yesBtn : mode === 'reopen-cycle' ? d.cycleReopenYes : d.exitYes;
 
   return (
     <div
@@ -27,8 +31,21 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({ mode, info, d, onCan
         className="w-full max-w-[330px] rounded-2xl p-5 border-2 text-center shadow-2xl"
         style={{ backgroundColor: 'var(--in)', color: 'var(--t)', borderColor: 'var(--bd)' }}
       >
-        <div className="w-11 h-11 mx-auto mb-3 rounded-full bg-red-500/15 flex items-center justify-center text-red-600 border-[1.5px]" style={{ borderColor: 'var(--bd)' }}>
-          {mode === 'del' ? <Trash2 className="w-5 h-5" /> : <LogOut className="w-5 h-5" />}
+        <div
+          className={`w-11 h-11 mx-auto mb-3 rounded-full flex items-center justify-center border-[1.5px] ${
+            mode === 'reopen-cycle'
+              ? 'bg-amber-500/15 text-amber-600'
+              : 'bg-red-500/15 text-red-600'
+          }`}
+          style={{ borderColor: 'var(--bd)' }}
+        >
+          {mode === 'del' ? (
+            <Trash2 className="w-5 h-5" />
+          ) : mode === 'reopen-cycle' ? (
+            <RotateCcw className="w-5 h-5" />
+          ) : (
+            <LogOut className="w-5 h-5" />
+          )}
         </div>
         <h3 className="font-display text-sm font-extrabold mb-1">{title}</h3>
         <p className="text-xs opacity-80 mb-4 font-semibold">{sub}</p>
@@ -234,6 +251,242 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, logoUrl }
           </button>
         </div>
       </div>
+    </div>
+  );
+};
+
+interface CloseCycleModalProps {
+  open: boolean;
+  d: LangDict;
+  activeEntries: AttendanceEntry[];
+  workerFilter: string;
+  onCancel: () => void;
+  onConfirm: (opts: { title: string; scopeWorker: string; carryForward: boolean }) => Promise<void>;
+  onShowToast: (msg: string) => void;
+}
+
+export const CloseCycleModal: React.FC<CloseCycleModalProps> = ({
+  open,
+  d,
+  activeEntries,
+  workerFilter,
+  onCancel,
+  onConfirm,
+  onShowToast,
+}) => {
+  const [scopeWorker, setScopeWorker] = useState<string>('all');
+  const [title, setTitle] = useState('');
+  const [carryForward, setCarryForward] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const initialScope = workerFilter !== 'all' ? workerFilter : 'all';
+    setScopeWorker(initialScope);
+    setCarryForward(false);
+    const fDate = todayStr().split('-').reverse().join('-');
+    setTitle(
+      initialScope !== 'all'
+        ? `${initialScope} · ${d.cycleDefaultName} (${fDate})`
+        : `${d.cycleDefaultName} (${fDate})`
+    );
+  }, [open, workerFilter, d.cycleDefaultName]);
+
+  const scopedEntries = useMemo(() => {
+    if (scopeWorker === 'all') return activeEntries;
+    return activeEntries.filter((e) => (e.workerName || '').trim() === scopeWorker);
+  }, [activeEntries, scopeWorker]);
+
+  const summary = useMemo(() => {
+    let tE = 0;
+    let tU = 0;
+    let tA = 0;
+    let tK = 0;
+    let minDt = '';
+    let maxDt = '';
+    scopedEntries.forEach((r) => {
+      tE += Number(r.earn) || 0;
+      tU += Number(r.paid) || 0;
+      tK += Number(r.bhada ?? r.petrol) || 0;
+      tA += getAttDays(r);
+      if (r.date) {
+        if (!minDt || r.date < minDt) minDt = r.date;
+        if (!maxDt || r.date > maxDt) maxDt = r.date;
+      }
+    });
+    const bal = tE - tU;
+    return {
+      count: scopedEntries.length,
+      earn: tE,
+      paid: tU,
+      bhada: tK,
+      att: Number(tA.toFixed(2)),
+      bal,
+      balText: bal < 0 ? `-${Math.abs(bal)}` : `${bal}`,
+      rangeText:
+        minDt && maxDt
+          ? minDt === maxDt
+            ? minDt.split('-').reverse().join('-')
+            : `${minDt.split('-').reverse().join('-')} → ${maxDt.split('-').reverse().join('-')}`
+          : '-',
+    };
+  }, [scopedEntries]);
+
+  if (!open) return null;
+
+  const handleScopeChange = (nextScope: string) => {
+    setScopeWorker(nextScope);
+    const fDate = todayStr().split('-').reverse().join('-');
+    setTitle(
+      nextScope !== 'all'
+        ? `${nextScope} · ${d.cycleDefaultName} (${fDate})`
+        : `${d.cycleDefaultName} (${fDate})`
+    );
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = title.trim();
+    if (!cleanTitle) {
+      onShowToast(d.cycleTitleErr);
+      return;
+    }
+    if (summary.count === 0) {
+      onShowToast(d.cycleNoActive);
+      return;
+    }
+    setBusy(true);
+    try {
+      await onConfirm({ title: cleanTitle, scopeWorker, carryForward });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
+      onClick={(e) => !busy && e.target === e.currentTarget && onCancel()}
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-[380px] rounded-2xl p-4 border-2 shadow-2xl space-y-3"
+        style={{ backgroundColor: 'var(--in)', color: 'var(--t)', borderColor: 'var(--bd)' }}
+      >
+        <div className="flex items-center gap-2.5">
+          <div
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0 border-[1.5px]"
+            style={{ backgroundColor: 'var(--p)', borderColor: 'var(--bd)' }}
+          >
+            <RefreshCw className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="font-display text-sm font-extrabold leading-tight">{d.cycleModalTitle}</h3>
+            <p className="text-[11px] opacity-80 leading-snug mt-0.5">{d.cycleModalSub}</p>
+          </div>
+        </div>
+
+        {workerFilter !== 'all' && (
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleScopeChange(workerFilter)}
+              className="h-8 px-2 rounded-lg border-[1.5px] text-[11px] font-bold truncate cursor-pointer"
+              style={{
+                borderColor: 'var(--bd)',
+                backgroundColor: scopeWorker === workerFilter ? 'var(--p)' : 'var(--d)',
+                color: scopeWorker === workerFilter ? '#fff' : 'var(--t)',
+              }}
+            >
+              {d.cycleScopeOne.replace('{name}', workerFilter)}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleScopeChange('all')}
+              className="h-8 px-2 rounded-lg border-[1.5px] text-[11px] font-bold truncate cursor-pointer"
+              style={{
+                borderColor: 'var(--bd)',
+                backgroundColor: scopeWorker === 'all' ? 'var(--p)' : 'var(--d)',
+                color: scopeWorker === 'all' ? '#fff' : 'var(--t)',
+              }}
+            >
+              {d.cycleScopeAll}
+            </button>
+          </div>
+        )}
+
+        <div
+          className="rounded-xl p-2.5 border-[1.5px] space-y-1.5 text-xs"
+          style={{ backgroundColor: 'var(--d)', borderColor: 'var(--bd)' }}
+        >
+          <div className="flex items-center justify-between text-[11px] font-bold opacity-85">
+            <span>{summary.rangeText}</span>
+            <span>{summary.count} {d.attLbl} ({summary.att} {d.dayUnit})</span>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5 text-center pt-1">
+            <div className="rounded-lg py-1 px-1 bg-blue-600/15 border border-blue-600/30">
+              <div className="text-[10px] font-bold opacity-80">{d.earn}</div>
+              <div className="font-num font-extrabold text-xs" style={{ color: 'var(--ec)' }}>₹{summary.earn}</div>
+            </div>
+            <div className="rounded-lg py-1 px-1 bg-red-600/15 border border-red-600/30">
+              <div className="text-[10px] font-bold opacity-80">{d.paid}</div>
+              <div className="font-num font-extrabold text-xs" style={{ color: 'var(--pc)' }}>₹{summary.paid}</div>
+            </div>
+            <div className="rounded-lg py-1 px-1 bg-emerald-600/15 border border-emerald-600/30">
+              <div className="text-[10px] font-bold opacity-80">{d.bal}</div>
+              <div className="font-num font-extrabold text-xs">
+                {summary.bal < 0 ? `-₹${Math.abs(summary.bal)}` : `₹${summary.bal}`}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-[11px] font-extrabold mb-1">{d.cycleNameLbl}</label>
+          <input
+            type="text"
+            maxLength={90}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full h-9 px-2.5 rounded-lg border-[1.5px] text-xs font-bold outline-none"
+            style={{ backgroundColor: 'var(--c)', color: 'var(--t)', borderColor: 'var(--bd)' }}
+          />
+        </div>
+
+        {summary.bal !== 0 && (
+          <label className="flex items-start gap-2 text-xs font-bold cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={carryForward}
+              onChange={(e) => setCarryForward(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-emerald-700 cursor-pointer shrink-0"
+            />
+            <span className="leading-snug">
+              {d.cycleCarryFwd.replace('{amt}', summary.balText)}
+            </span>
+          </label>
+        )}
+
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onCancel}
+            className="h-10 rounded-lg border-[1.5px] font-bold text-xs cursor-pointer disabled:opacity-60"
+            style={{ backgroundColor: 'var(--d)', color: 'var(--t)', borderColor: 'var(--bd)' }}
+          >
+            {d.noBtn}
+          </button>
+          <button
+            type="submit"
+            disabled={busy || summary.count === 0}
+            className="h-10 rounded-lg border-[1.5px] font-bold text-xs text-white cursor-pointer disabled:opacity-50"
+            style={{ backgroundColor: 'var(--p)', borderColor: 'var(--bd)' }}
+          >
+            {d.cycleConfirmBtn}
+          </button>
+        </div>
+      </form>
     </div>
   );
 };

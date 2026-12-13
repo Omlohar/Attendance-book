@@ -112,6 +112,28 @@ export interface LangDict {
   iosTitle: string;
   iosSteps: string;
   offlineBanner: string;
+  cycleLbl: string;
+  activeCycle: string;
+  allCycles: string;
+  newCycleBtn: string;
+  cycleModalTitle: string;
+  cycleModalSub: string;
+  cycleNameLbl: string;
+  cycleDefaultName: string;
+  cycleScopeAll: string;
+  cycleScopeOne: string;
+  cycleCarryFwd: string;
+  cycleCarryDesc: string;
+  cycleConfirmBtn: string;
+  cycleClosedOk: string;
+  cycleNoActive: string;
+  cycleArchiveBanner: string;
+  cycleBackActive: string;
+  cycleReopenBtn: string;
+  cycleReopenQ: string;
+  cycleReopenYes: string;
+  cycleReopenedOk: string;
+  cycleTitleErr: string;
   themes: [ThemeColor, string][];
 }
 
@@ -217,6 +239,28 @@ export const LangData: Record<LangCode, LangDict> = {
     iosTitle: 'iPhone / iPad पर इंस्टॉल करें',
     iosSteps: '1. Safari में नीचे Share बटन दबाएं।\n2. नीचे स्क्रॉल करके Add to Home Screen चुनें।',
     offlineBanner: 'इंटरनेट कनेक्शन बंद है — नेट आते ही डेटा सिंक होगा',
+    cycleLbl: 'हिसाब:',
+    activeCycle: 'चालू हिसाब (नया)',
+    allCycles: 'सभी हिसाब (कुल)',
+    newCycleBtn: 'नया हिसाब',
+    cycleModalTitle: 'अमावस / हिसाब क्लोज़ करें',
+    cycleModalSub: 'मौजूदा हिसाब सुरक्षित क्लाउड में सेव होकर नया खाली पेज शुरू हो जाएगा।',
+    cycleNameLbl: 'इस हिसाब का नाम लिखें',
+    cycleDefaultName: 'अमावस हिसाब',
+    cycleScopeAll: 'सभी कारीगरों का पूरा हिसाब',
+    cycleScopeOne: 'सिर्फ {name} का हिसाब',
+    cycleCarryFwd: 'बचा हुआ बकाया (₹{amt}) नए हिसाब में आगे जोड़ें',
+    cycleCarryDesc: 'अमावस पिछला बकाया',
+    cycleConfirmBtn: 'सेव करके नया शुरू करें',
+    cycleClosedOk: 'हिसाब क्लाउड में सेव हो गया — नया हिसाब शुरू!',
+    cycleNoActive: 'क्लोज़ करने के लिए अभी कोई नया हिसाब नहीं है',
+    cycleArchiveBanner: 'पुराना सेव किया गया हिसाब',
+    cycleBackActive: 'चालू हिसाब में जाएं',
+    cycleReopenBtn: 'वापस चालू में लाएं',
+    cycleReopenQ: 'क्या इस पुराने हिसाब को वापस चालू हिसाब में मिलाना है?',
+    cycleReopenYes: 'हाँ, वापस लाएं',
+    cycleReopenedOk: 'पुराना हिसाब वापस चालू में आ गया!',
+    cycleTitleErr: 'कृपया इस हिसाब का नाम लिखें!',
     themes: [
       ['#054d44', 'हरा'],
       ['#1e3a8a', 'ब्लू'],
@@ -329,6 +373,28 @@ export const LangData: Record<LangCode, LangDict> = {
     iosTitle: 'iPhone / iPad પર ઇન્સ્ટોલ કરો',
     iosSteps: '1. Safari માં નીચે Share બટન દબાવો.\n2. નીચે જઈને Add to Home Screen પસંદ કરો.',
     offlineBanner: 'ઇન્ટરનેટ બંધ છે — નેટ આવતાં જ ડેટા સિंक થશે',
+    cycleLbl: 'હિસાબ:',
+    activeCycle: 'ચાલુ હિસાબ (નવો)',
+    allCycles: 'બધા હિસાબ (કુલ)',
+    newCycleBtn: 'નવો હિસાબ',
+    cycleModalTitle: 'અમાસ / હિસાબ ક્લોઝ કરો',
+    cycleModalSub: 'હાલનો હિસાબ સુરક્ષિત ક્લાઉડમાં સેવ થઈ જશે અને નવું ખાલી પેજ શરૂ થશે.',
+    cycleNameLbl: 'આ હિસાબનું નામ લખો',
+    cycleDefaultName: 'અમાસ હિસાબ',
+    cycleScopeAll: 'બધા કારીગરોનો પૂરો હિસાબ',
+    cycleScopeOne: 'ફક્ત {name} નો હિસાબ',
+    cycleCarryFwd: 'બાકી નીકળતી રકમ (₹{amt}) નવા હિસાબમાં આગળ ઉમેરો',
+    cycleCarryDesc: 'અમાસ પાછલી બાકી',
+    cycleConfirmBtn: 'સેવ કરીને નવું શરૂ કરો',
+    cycleClosedOk: 'હિસાબ ક્લાઉડમાં સેવ થઈ ગયો — નવો હિસાબ શરૂ!',
+    cycleNoActive: 'ક્લોઝ કરવા માટે હાલ કોઈ નવો હિસાબ નથી',
+    cycleArchiveBanner: 'જૂનો સેવ કરેલો હિસાબ',
+    cycleBackActive: 'ચાલુ હિસાબમાં જાઓ',
+    cycleReopenBtn: 'ફરી ચાલુમાં લાવો',
+    cycleReopenQ: 'શું આ જૂના હિસાબને ફરી ચાલુ હિસાબમાં ભેળવવો છે?',
+    cycleReopenYes: 'હા, પાછો લાવો',
+    cycleReopenedOk: 'જૂનો હિસાબ ફરી ચાલુમાં આવી ગયો!',
+    cycleTitleErr: 'કૃપા કરીને આ હિસાબનું નામ લખો!',
     themes: [
       ['#054d44', 'લીલો'],
       ['#1e3a8a', 'બ્લુ'],
@@ -441,6 +507,28 @@ export const LangData: Record<LangCode, LangDict> = {
     iosTitle: 'Install on iPhone / iPad',
     iosSteps: '1. Tap the Share button in Safari toolbar.\n2. Scroll down and tap Add to Home Screen.',
     offlineBanner: 'No internet connection — changes will sync once online',
+    cycleLbl: 'Cycle:',
+    activeCycle: 'Active Register',
+    allCycles: 'All History',
+    newCycleBtn: 'New Cycle',
+    cycleModalTitle: 'Close & Start Fresh Cycle',
+    cycleModalSub: 'Your current ledger will be saved to cloud archive and a fresh 0-balance register will start.',
+    cycleNameLbl: 'Cycle / Period Name',
+    cycleDefaultName: 'Amavas Settlement',
+    cycleScopeAll: 'All workers active entries',
+    cycleScopeOne: 'Only {name} active entries',
+    cycleCarryFwd: 'Carry forward remaining balance (₹{amt}) to new cycle',
+    cycleCarryDesc: 'Previous Cycle Balance',
+    cycleConfirmBtn: 'Save & Start Fresh',
+    cycleClosedOk: 'Cycle archived to cloud — fresh register started!',
+    cycleNoActive: 'No active entries to close right now',
+    cycleArchiveBanner: 'Saved Archive Cycle',
+    cycleBackActive: 'Back to Active',
+    cycleReopenBtn: 'Restore to Active',
+    cycleReopenQ: 'Restore this saved cycle back into the active register?',
+    cycleReopenYes: 'Yes, Restore',
+    cycleReopenedOk: 'Cycle restored to active register!',
+    cycleTitleErr: 'Please enter a name for this cycle!',
     themes: [
       ['#054d44', 'Green'],
       ['#1e3a8a', 'Blue'],

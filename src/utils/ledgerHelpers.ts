@@ -17,6 +17,8 @@ export const THEME_KEY = 'p_diary_theme_v4';
 export const LANG_KEY = 'p_diary_lang_v4';
 export const YEAR_KEY = 'p_diary_year_v4';
 export const MONTH_KEY = 'p_diary_month_v4';
+export const CYCLES_KEY = 'p_diary_cycles_v6';
+export const CYCLE_FILTER_KEY = 'p_diary_cycle_filter_v6';
 export const APP_UNLOCKED_KEY = 'p_diary_unlocked_v5';
 export const AUTH_MODE_KEY = 'p_diary_auth_mode_v5';
 
@@ -112,6 +114,33 @@ export function safeGetStoredData(): AttendanceEntry[] {
         bhada: Number(r.bhada ?? r.petrol) || 0,
         earn: Number(r.earn) || 0,
         paid: Number(r.paid) || 0,
+        cycleId: r.cycleId ? String(r.cycleId) : undefined,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function safeGetStoredCycles(): import('../types').LedgerCycle[] {
+  try {
+    const raw = JSON.parse(lsGet(CYCLES_KEY) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((c) => Boolean(c && typeof c === 'object' && c.id && c.title))
+      .map((c) => ({
+        id: String(c.id),
+        ownerId: c.ownerId ? String(c.ownerId) : undefined,
+        title: String(c.title),
+        closedDate: String(c.closedDate || ''),
+        startDate: c.startDate ? String(c.startDate) : undefined,
+        endDate: c.endDate ? String(c.endDate) : undefined,
+        workerScope: c.workerScope ? String(c.workerScope) : undefined,
+        entryCount: Math.round(Number(c.entryCount) || 0),
+        totalAtt: Number(c.totalAtt) || 0,
+        totalBhada: Number(c.totalBhada) || 0,
+        totalEarn: Number(c.totalEarn) || 0,
+        totalPaid: Number(c.totalPaid) || 0,
+        closedAtMs: typeof c.closedAtMs === 'number' ? c.closedAtMs : undefined,
       }));
   } catch {
     return [];
